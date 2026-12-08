@@ -1,0 +1,27 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import HolidayTable from '../../components/HolidayTable.astro';
+import { holidays, longDate, iso } from '../../lib/holidays';
+const y = new Date().getUTCFullYear();
+const today = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate());
+const next = [...holidays(y), ...holidays(y + 1)].find((h) => !h.dcOnly && +h.observed >= today)!;
+const days = Math.round((+next.observed - today) / 864e5);
+const years = Array.from({ length: 8 }, (_, i) => y - 2 + i);
+---
+<Base
+  title={`Federal holidays ${y} and ${y + 1}`}
+  description={`All 11 federal holidays for ${y} and ${y + 1} with legal and observed dates, calculated from 5 U.S.C. 6103. Next: ${next.name}, ${longDate(next.observed)}.`}
+  crumbs={[{ label: 'Federal holidays' }]}
+>
+  <PageHead title={`Federal holidays ${y}`} lede={`The next federal holiday is <strong>${next.name}</strong> on <time datetime="${iso(next.observed)}">${longDate(next.observed)}</time>, ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`}.`}>
+    <div class="pills">{years.map((o) => <a href={`/holidays/${o}/`}>{o}</a>)}</div>
+  </PageHead>
+  <section class="block"><HolidayTable year={y} /></section>
+  <section class="block"><HolidayTable year={y + 1} /></section>
+  <section class="block prose">
+    <h2>Rules for observed dates</h2>
+    <p>When a holiday falls on a Saturday, full-time employees get the preceding Friday off; when it falls on a Sunday, they get the following Monday. Employees on compressed or alternative work schedules may have a different in-lieu-of day set by their agency.</p>
+    <p>The President sometimes closes agencies for extra days, such as Christmas Eve, by executive order. Those days aren't listed here until they're announced.</p>
+  </section>
+</Base>

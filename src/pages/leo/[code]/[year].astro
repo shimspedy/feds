@@ -1,0 +1,17 @@
+---
+import LocalityPage from '../../../components/LocalityPage.astro';
+import { leoYears, currentOf } from '../../../lib/data';
+
+export function getStaticPaths() {
+  const cur = currentOf(leoYears).year;
+  return leoYears
+    .filter((y) => y.year !== cur)
+    .flatMap((y) =>
+      Object.keys(y.tables)
+        .filter((c) => !['GL', 'GX', 'GW', 'GS'].includes(c))
+        .map((c) => ({ params: { code: c.toLowerCase(), year: String(y.year) }, props: { code: c, y } })),
+    );
+}
+const { code, y } = Astro.props;
+---
+<LocalityPage plan="leo" code={code} y={y} />

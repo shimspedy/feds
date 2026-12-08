@@ -1,0 +1,13 @@
+---
+import LocalityPage from '../../../components/LocalityPage.astro';
+import { gwYears, currentOf } from '../../../lib/data';
+
+export function getStaticPaths() {
+  const cur = currentOf(gwYears);
+  return Object.keys(cur.tables)
+    .filter((c) => !['GL', 'GX', 'GW', 'GS'].includes(c))
+    .map((c) => ({ params: { code: c.toLowerCase() }, props: { code: c, y: cur } }));
+}
+const { code, y } = Astro.props;
+---
+<LocalityPage plan="gw" code={code} y={y} />

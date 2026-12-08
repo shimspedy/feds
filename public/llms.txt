@@ -1,0 +1,20 @@
+# FedsPay
+
+> Independent reference for U.S. federal pay: General Schedule (GS) base and locality pay tables, law enforcement officer (LEO) and wildland firefighter (GW) special rates, Federal Wage System (WG/WL/WS) hourly schedules with a county lookup, Senior Executive Service and Executive Schedule pay, military basic pay, GSA per diem rates and federal holidays. Every table is parsed from an official source (OPM, DoD, GSA, DFAS, Federal Register) and links to it. Data is re-checked weekly.
+
+## Pay tables
+- [General Schedule pay scale](https://fedspay.com/gs/): current base GS table, links to every year and locality
+- [GS locality pay areas](https://fedspay.com/gs/locality/): every locality with its rate
+- [GS pay calculator](https://fedspay.com/gs/calculator/): annual, biweekly, hourly and overtime for any grade, step and locality
+- [Law enforcement officer pay](https://fedspay.com/leo/): LEO special base rates and locality tables
+- [Wildland firefighter pay](https://fedspay.com/wildland/): GW pay plan tables
+- [Federal Wage System](https://fedspay.com/fws/): hourly wage schedules by wage area and county
+- [SES and Executive Schedule](https://fedspay.com/ses/): senior executive pay ranges and EX levels by year
+- [Military basic pay](https://fedspay.com/military/): monthly basic pay by grade and years of service
+
+## Other references
+- [Per diem rates](https://fedspay.com/per-diem/): GSA lodging and M&IE rates by state
+- [Federal holidays](https://fedspay.com/holidays/): legal and observed dates
+- [Pay raise history](https://fedspay.com/pay-raises/): GS raises by year
+- [Federal agencies](https://fedspay.com/agencies/)
+- [Data sources](https://fedspay.com/sources/)

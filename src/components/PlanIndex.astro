@@ -1,0 +1,52 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from './PageHead.astro';
+import PayTable from './PayTable.astro';
+import { localityName, pct, usd, currentOf } from '../lib/data';
+import type { PlanYear } from '../lib/data';
+
+interface Props {
+  years: PlanYear[];
+  baseCode: string;
+  root: string;
+  title: string;
+  description: string;
+  crumb: string;
+  lede: string;
+  gradePrefix?: string;
+}
+const { years, baseCode, root, title, description, crumb, lede, gradePrefix = 'GS-' } = Astro.props;
+const y = currentOf(years);
+const codes = Object.keys(y.tables)
+  .filter((c) => !['GS', 'GL', 'GX', 'GW'].includes(c))
+  .sort((a, b) => localityName(a).localeCompare(localityName(b)));
+const showGrades = Object.keys(y.tables[baseCode].grades).sort((a, b) => +a - +b);
+const pick = showGrades.includes('5') ? '5' : showGrades[0];
+---
+
+<Base title={title} description={description} crumbs={[{ label: crumb }]}>
+  <PageHead title={title.replace(/ \|.*$/, '')} lede={lede} />
+  <section class="block">
+    <PayTable table={y.tables[baseCode]} caption={`${y.year} special base rates, before locality pay`} source={y.source} gradePrefix={gradePrefix} />
+  </section>
+  <section class="block" aria-labelledby="loc-h">
+    <h2 id="loc-h">{y.year} tables by locality</h2>
+    <div class="table-wrap">
+      <table class="pay">
+        <thead><tr><th scope="col">Locality pay area</th><th scope="col">Locality rate</th><th scope="col">{gradePrefix}{pick} step 1</th><th scope="col">{gradePrefix}9 step 1</th></tr></thead>
+        <tbody>
+          {codes.map((c) => (
+            <tr>
+              <th scope="row"><a href={`${root}/${c.toLowerCase()}/`}>{localityName(c)}</a></th>
+              <td>{pct(y.tables[c].pct)}</td>
+              <td>{usd(y.tables[c].grades[pick][0])}</td>
+              <td>{usd(y.tables[c].grades['9'][0])}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div class="stamp"><span>Effective {y.effective}</span><a href={y.source}>Source: opm.gov</a></div>
+    </div>
+  </section>
+  <slot />
+</Base>

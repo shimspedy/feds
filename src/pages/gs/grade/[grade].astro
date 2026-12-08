@@ -1,0 +1,97 @@
+---
+import Base from '../../../layouts/Base.astro';
+import PageHead from '../../../components/PageHead.astro';
+import Chart from '../../../components/Chart.astro';
+import { gs, gsYears, localityCodes, localityName, usd, hourly, GRADES } from '../../../lib/data';
+import { years, payHistory } from '../../../lib/history';
+
+export function getStaticPaths() {
+  return GRADES.map((g) => ({ params: { grade: g } }));
+}
+const { grade } = Astro.params as { grade: string };
+const codes = localityCodes().sort((a, b) => gs.tables[b].grades[grade][0] - gs.tables[a].grades[grade][0]);
+const base = gs.tables.GS.grades[grade];
+const hist = gsYears.map((y) => ({ year: y.year, s1: y.tables.GS.grades[grade][0], s10: y.tables.GS.grades[grade][9] }));
+const info: Record<string, string> = {
+  '1': 'Entry-level positions with little or no experience required.',
+  '2': 'Entry-level clerical and support work; usually requires a high school diploma.',
+  '3': 'Entry-level support positions; some experience or post-high-school education.',
+  '4': 'Experienced support work, or two years of college.',
+  '5': 'A common entry grade for a bachelor’s degree, and for experienced technicians and assistants.',
+  '6': 'Experienced support and technician work.',
+  '7': 'Entry grade for a bachelor’s degree with superior academic achievement, or one year of graduate study.',
+  '8': 'Specialized technician and assistant work, often in law enforcement and medical support.',
+  '9': 'Entry grade for a master’s degree, or one year of experience at GS-7.',
+  '10': 'Used for some specialized technician and law enforcement positions.',
+  '11': 'Entry grade for a PhD, or one year of experience at GS-9. A common mid-career professional grade.',
+  '12': 'Experienced professional and specialist positions.',
+  '13': 'Senior specialists, team leads and many supervisors.',
+  '14': 'Senior technical experts and managers.',
+  '15': 'The top GS grade: senior managers and top technical experts.',
+};
+---
+<Base
+  title={`GS-${grade} pay ${gs.year}: salary by step and locality`}
+  description={`${gs.year} GS-${grade} pay: ${usd(base[0])} to ${usd(base[9])} base pay, and ${usd(gs.tables[codes.at(-1)!].grades[grade][0])} to ${usd(gs.tables[codes[0]].grades[grade][9])} with locality pay. See every step in every locality.`}
+  crumbs={[{ href: '/gs/', label: 'General Schedule' }, { label: `GS-${grade}` }]}
+>
+  <PageHead title={`GS-${grade} pay in ${gs.year}`} lede={`${info[grade]} Base pay runs from ${usd(base[0])} at step 1 to ${usd(base[9])} at step 10 before locality pay.`}>
+    <div class="pills">{GRADES.map((g) => <a href={`/gs/grade/${g}/`} aria-current={g === grade ? 'page' : undefined}>GS-{g}</a>)}</div>
+  </PageHead>
+
+  <section class="block">
+    <div class="stats">
+      <div class="card stat"><span class="label">Base step 1</span><span class="fig">{usd(base[0])}</span><span class="sub">{usd(hourly(base[0]), true)} an hour</span></div>
+      <div class="card stat"><span class="label">Base step 10</span><span class="fig">{usd(base[9])}</span><span class="sub">{usd(hourly(base[9]), true)} an hour</span></div>
+      <div class="card stat"><span class="label">Highest locality, step 1</span><span class="fig">{usd(gs.tables[codes[0]].grades[grade][0])}</span><span class="sub">{localityName(codes[0]).split(',')[0]}</span></div>
+      <div class="card stat"><span class="label">Step increase</span><span class="fig">{usd(base[1] - base[0])}</span><span class="sub">per step, base pay</span></div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="by-loc">
+    <h2 id="by-loc">GS-{grade} by locality, {gs.year}</h2>
+    <div class="table-wrap">
+      <table class="pay">
+        <thead><tr><th scope="col">Locality</th>{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((s) => <th scope="col">Step {s}</th>)}</tr></thead>
+        <tbody>
+          <tr><th scope="row"><a href="/gs/">Base (no locality)</a></th>{base.map((v) => <td>{usd(v)}</td>)}</tr>
+          {codes.map((c) => (
+            <tr><th scope="row"><a href={`/gs/locality/${c.toLowerCase()}/`}>{localityName(c).split(',')[0]}</a></th>{gs.tables[c].grades[grade].map((v) => <td>{usd(v)}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+      <div class="stamp"><span>OPM salary tables, effective {gs.effective}</span><a href={gs.source}>Source: opm.gov</a></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <Chart
+      title={`GS-${grade} pay since ${years[0]}`}
+      sub="Step 1 and step 10 base pay, and step 1 in Washington, DC"
+      option={{
+        xAxis: { type: 'category', data: years.map(String), boundaryGap: false },
+        yAxis: { type: 'value', scale: true },
+        series: [
+          { type: 'line', name: 'Washington, DC step 1', data: payHistory('DCB', grade) },
+          { type: 'line', name: 'Base step 10', data: payHistory('GS', grade, 10), lineStyle: { type: [4, 4] } },
+          { type: 'line', name: 'Base step 1', highlight: true, area: true, data: payHistory('GS', grade) },
+        ],
+      }}
+      source={{ href: gs.source, label: 'OPM' }}
+    />
+  </section>
+
+  <section class="block" aria-labelledby="hist">
+    <h2 id="hist">GS-{grade} base pay by year</h2>
+    <div class="table-wrap" style="max-width:560px">
+      <table class="pay">
+        <thead><tr><th scope="col">Year</th><th scope="col">Step 1</th><th scope="col">Step 10</th><th scope="col">Change</th></tr></thead>
+        <tbody>
+          {[...hist].reverse().map((h, i, arr) => (
+            <tr><th scope="row"><a href={`/gs/${h.year}/`}>{h.year}</a></th><td>{usd(h.s1)}</td><td>{usd(h.s10)}</td><td class="muted">{arr[i + 1] ? `${(((h.s1 / arr[i + 1].s1) - 1) * 100).toFixed(1)}%` : '—'}</td></tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</Base>

@@ -1,0 +1,21 @@
+{
+ "year": 2024,
+ "source": "https://www.opm.gov/policy-data-oversight/pay-leave/salaries-wages/2024/executive-senior-level/",
+ "executiveSchedule": {
+  "I": 246400,
+  "II": 221900,
+  "III": 204000,
+  "IV": 191900,
+  "V": 180000
+ },
+ "ses": {
+  "min": 147649,
+  "maxCertified": 221900,
+  "maxUncertified": 204000
+ },
+ "slst": {
+  "min": 147649,
+  "maxCertified": 221900,
+  "maxUncertified": 204000
+ }
+}

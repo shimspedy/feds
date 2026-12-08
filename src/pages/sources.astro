@@ -1,0 +1,29 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import { gsYears, leoYears, gwYears, execYears, military, fws } from '../lib/data';
+import { current as pd } from '../lib/perdiem';
+const rows = [
+  { what: 'General Schedule base and locality tables', years: `${gsYears[0].year}–${gsYears.at(-1)!.year}`, who: 'Office of Personnel Management', href: 'https://www.opm.gov/policy-data-oversight/pay-leave/salaries-wages/', auto: 'Weekly' },
+  { what: 'Law enforcement officer tables', years: `${leoYears[0].year}–${leoYears.at(-1)!.year}`, who: 'Office of Personnel Management', href: 'https://www.opm.gov/policy-data-oversight/pay-leave/salaries-wages/', auto: 'Weekly' },
+  { what: 'Wildland firefighter (GW) tables', years: `${gwYears[0].year}–${gwYears.at(-1)!.year}`, who: 'Office of Personnel Management', href: 'https://www.opm.gov/policy-data-oversight/pay-leave/salaries-wages/', auto: 'Weekly' },
+  { what: 'Executive Schedule, SES and SL/ST', years: `${execYears[0].year}–${execYears.at(-1)!.year}`, who: 'Office of Personnel Management', href: 'https://www.opm.gov/policy-data-oversight/pay-leave/salaries-wages/', auto: 'Weekly' },
+  { what: 'Federal Wage System schedules', years: 'Latest per wage area', who: 'DoD Defense Civilian Personnel Advisory Service, Wage and Salary Division', href: fws.source, auto: 'Weekly' },
+  { what: 'FWS county and wage area finder', years: 'Current', who: 'DoD Wage and Salary Division', href: 'https://wageandsalary.dcpas.osd.mil/BWN/AFWageSchedules/', auto: 'Weekly' },
+  { what: 'Per diem rates and M&IE breakdown', years: `FY ${pd.fy}`, who: 'General Services Administration', href: 'https://www.gsa.gov/travel/plan-book/per-diem-rates/per-diem-files', auto: 'Weekly' },
+  { what: 'Military basic pay', years: String(military.year), who: 'Defense Finance and Accounting Service', href: military.source, auto: 'Attempted weekly; DFAS blocks automated requests, so new years are added by hand' },
+  { what: 'Federal agencies', years: 'Current', who: 'Federal Register (Office of the Federal Register)', href: 'https://www.federalregister.gov/developers/documentation/api/v1', auto: 'Weekly' },
+  { what: 'Federal holidays', years: 'Any year', who: 'Calculated from 5 U.S.C. 6103 and Executive Order 11582', href: 'https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/', auto: 'On every build' },
+];
+---
+<Base title="Data sources" description="Where every FedsPay number comes from: OPM salary tables, DoD wage schedules, GSA per diem files, DFAS military pay tables and the Federal Register agency list." crumbs={[{ label: 'Data sources' }]}>
+  <PageHead title="Data sources" lede="Every table on FedsPay is parsed from an official publication. Nothing is estimated or projected." />
+  <section class="block">
+    <div class="table-wrap">
+      <table class="pay">
+        <thead><tr><th scope="col">Data</th><th scope="col" style="text-align:left">Coverage</th><th scope="col" style="text-align:left">Publisher</th><th scope="col" style="text-align:left">Refresh</th></tr></thead>
+        <tbody>{rows.map((r) => <tr><th scope="row" style="white-space:normal">{r.what}</th><td class="text">{r.years}</td><td class="text"><a href={r.href}>{r.who}</a></td><td class="text secondary">{r.auto}</td></tr>)}</tbody>
+      </table>
+    </div>
+  </section>
+</Base>

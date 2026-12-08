@@ -1,0 +1,21 @@
+{
+ "year": 2022,
+ "source": "https://www.opm.gov/policy-data-oversight/pay-leave/salaries-wages/2022/executive-senior-level/",
+ "executiveSchedule": {
+  "I": 226300,
+  "II": 203700,
+  "III": 187300,
+  "IV": 176300,
+  "V": 165300
+ },
+ "ses": {
+  "min": 135468,
+  "maxCertified": 203700,
+  "maxUncertified": 187300
+ },
+ "slst": {
+  "min": 135468,
+  "maxCertified": 203700,
+  "maxUncertified": 187300
+ }
+}

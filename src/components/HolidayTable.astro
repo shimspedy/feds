@@ -1,0 +1,26 @@
+---
+import { holidays, longDate, weekday, iso } from '../lib/holidays';
+interface Props { year: number }
+const { year } = Astro.props;
+const list = holidays(year);
+---
+<div class="table-wrap">
+  <table class="pay">
+    <caption>{year} federal holidays</caption>
+    <thead><tr><th scope="col">Holiday</th><th scope="col" style="text-align:left">Date</th><th scope="col" style="text-align:left">Observed (day off)</th></tr></thead>
+    <tbody>
+      {list.map((h) => (
+        <tr>
+          <th scope="row">{h.name}{h.note && <span class="sub">{h.note}</span>}</th>
+          <td class="text"><time datetime={iso(h.date)}>{longDate(h.date)}</time></td>
+          <td class="text">{+h.observed === +h.date ? <span class="secondary">Same day</span> : <strong><time datetime={iso(h.observed)}>{weekday(h.observed)}, {longDate(h.observed).replace(/^\w+, /, '')}</time></strong>}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+  <div class="stamp"><span>5 U.S.C. 6103 · Saturday holidays are observed Friday, Sunday holidays Monday</span><a href="https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/">Source: OPM</a></div>
+</div>
+<style>
+  .sub { display: block; font-weight: 400; font-size: 13px; color: var(--ink-3); white-space: normal; }
+  th { white-space: normal !important; }
+</style>

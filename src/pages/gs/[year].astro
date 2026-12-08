@@ -1,0 +1,53 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import PayTable from '../../components/PayTable.astro';
+import { gs as current, gsYears, localityCodes, localityName, pct, usd } from '../../lib/data';
+import type { PlanYear } from '../../lib/data';
+
+export function getStaticPaths() {
+  return gsYears.map((y) => ({ params: { year: String(y.year) }, props: { y } }));
+}
+const { y } = Astro.props as { y: PlanYear };
+const prev = gsYears.find((p) => p.year === y.year - 1);
+const codes = localityCodes(y);
+const baseInc = y.tables.GS.heading.match(/([\d.]+)% General Schedule Increase/i)?.[1];
+---
+
+<Base
+  title={`${y.year} GS pay scale (base General Schedule table)`}
+  description={`${y.year} General Schedule base pay for GS-1 through GS-15, effective ${y.effective}${baseInc ? `, including a ${baseInc}% across-the-board raise` : ''}. Locality tables for ${codes.length} areas.`}
+  crumbs={[{ href: '/gs/', label: 'General Schedule' }, { label: String(y.year) }]}
+>
+  <PageHead
+    title={`${y.year} General Schedule base pay`}
+    lede={`Effective ${y.effective}.${baseInc ? ` Includes a ${baseInc}% across-the-board increase.` : ''} ${y.year > current.year ? 'These rates take effect in January.' : y.year < current.year ? `This is a past year; the current table is the <a href="/gs/">${current.year} pay scale</a>.` : ''}`}
+  >
+    <div class="pills">{[...gsYears].reverse().map((o) => <a href={`/gs/${o.year}/`} aria-current={o.year === y.year ? 'page' : undefined}>{o.year}</a>)}</div>
+  </PageHead>
+
+  <section class="block">
+    <PayTable table={y.tables.GS} caption={`${y.year} General Schedule base rates (annual)`} source={y.source} />
+  </section>
+
+  <section class="block" aria-labelledby="loc-h">
+    <h2 id="loc-h">{y.year} locality rates</h2>
+    <div class="table-wrap">
+      <table class="pay">
+        <thead><tr><th scope="col">Locality pay area</th><th scope="col">{y.year} rate</th>{prev && <th scope="col">{prev.year} rate</th>}<th scope="col">GS-1 step 1</th><th scope="col">GS-15 step 10</th></tr></thead>
+        <tbody>
+          {codes.map((c) => (
+            <tr>
+              <th scope="row"><a href={`/gs/locality/${c.toLowerCase()}/${y.year}/`}>{localityName(c)}</a></th>
+              <td>{pct(y.tables[c].pct)}</td>
+              {prev && <td class="muted">{prev.tables[c] ? pct(prev.tables[c].pct) : 'new'}</td>}
+              <td>{usd(y.tables[c].grades['1'][0])}</td>
+              <td>{usd(y.tables[c].grades['15']?.[9] ?? 0)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div class="stamp"><span>OPM salary tables {y.year}</span><a href={y.source}>Source: opm.gov</a></div>
+    </div>
+  </section>
+</Base>

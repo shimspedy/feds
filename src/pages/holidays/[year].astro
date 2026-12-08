@@ -1,0 +1,23 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import HolidayTable from '../../components/HolidayTable.astro';
+import { holidays } from '../../lib/holidays';
+export function getStaticPaths() {
+  const y = new Date().getUTCFullYear();
+  return Array.from({ length: 13 }, (_, i) => ({ params: { year: String(y - 6 + i) } }));
+}
+const year = Number(Astro.params.year);
+const list = holidays(year);
+const moved = list.filter((h) => +h.observed !== +h.date);
+---
+<Base
+  title={`${year} federal holidays`}
+  description={`The ${list.length} federal holidays in ${year} with legal and observed dates.${moved.length ? ` Observed on a different day: ${moved.map((h) => h.name).join(', ')}.` : ''}`}
+  crumbs={[{ href: '/holidays/', label: 'Federal holidays' }, { label: String(year) }]}
+>
+  <PageHead title={`${year} federal holidays`} lede={`${list.length} holidays${list.some((h) => h.dcOnly) ? ', including Inauguration Day for the Washington, DC area' : ''}.`}>
+    <div class="pills">{[year - 1, year + 1].map((o) => <a href={`/holidays/${o}/`}>{o}</a>)}<a href="/holidays/">Current year</a></div>
+  </PageHead>
+  <section class="block"><HolidayTable year={year} /></section>
+</Base>

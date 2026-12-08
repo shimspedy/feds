@@ -1,0 +1,106 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import { safeJson, STATES } from '../../lib/data';
+import Chart from '../../components/Chart.astro';
+import { active, counties, areas, label, fwsStates, statesFor } from '../../lib/fws';
+const ranked = active.filter((a) => !a.variant && a.WG['10']).sort((a, b) => b.WG['10'][1] - a.WG['10'][1]);
+const pick = [...ranked.slice(0, 10), ...ranked.slice(-5)];
+const median = ranked[Math.floor(ranked.length / 2)].WG['10'][1];
+
+const base = active.filter((a) => !a.variant).sort((a, b) => a.name.localeCompare(b.name));
+const finder = counties
+  .filter((c) => !/^Excludes /i.test(c.county) && areas[c.schedule])
+  .map((c) => [c.county, c.state, c.schedule, label(areas[c.schedule])]);
+const byState = fwsStates.map((st) => ({ st, list: base.filter((a) => statesFor(a.code).includes(st) || active.some((v) => v.base === a.code && statesFor(v.code).includes(st))) }));
+---
+<Base
+  title="Federal Wage System pay: WG, WL and WS wage schedules"
+  description={`Current hourly wage schedules for all ${base.length} Federal Wage System areas, for WG, WL and WS grades, with a county lookup built from DoD's schedule finder.`}
+  crumbs={[{ label: 'Federal Wage System' }]}
+>
+  <PageHead
+    title="Federal Wage System pay"
+    lede="Trades, crafts and labor jobs are paid hourly under the Federal Wage System. Rates come from local wage surveys run by DoD, so each wage area has its own schedule and its own effective date."
+  />
+  <section class="block" aria-labelledby="find-h">
+    <h2 id="find-h">Find the schedule for your county</h2>
+    <div class="card" style="display:grid;gap:12px">
+      <label class="field">County or independent city
+        <input type="search" id="county-q" placeholder="e.g. Cuyahoga or Norfolk" autocomplete="off" />
+      </label>
+      <ul class="hits" id="county-hits" aria-live="polite"></ul>
+    </div>
+  </section>
+  <section class="block">
+    <Chart
+      title="WG-10 step 2 hourly rate: highest and lowest wage areas"
+      sub={`Ten highest and five lowest of ${ranked.length} current wage areas. Dashed line is the median`}
+      fmt="usd2"
+      height={pick.length * 24 + 60}
+      option={{
+        grid: { left: 8, right: 56, top: 8 },
+        yAxis: { type: 'category', inverse: true, data: pick.map((a) => a.name), axisLine: { show: false }, axisLabel: { fontSize: 11, fontFamily: "'IBM Plex Sans', sans-serif" } },
+        xAxis: { type: 'value', position: 'top', splitLine: { show: true }, min: 15 },
+        tooltip: { axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(31,27,22,0.04)' } } },
+        series: [{ type: 'bar', name: 'WG-10 step 2', labels: true, horizontal: true, barWidth: 12, data: pick.map((a, i) => ({ value: a.WG['10'][1], hl: i === 0 })), markLine: { silent: true, symbol: 'none', label: { formatter: 'Median', color: '#6f665a', fontSize: 11 }, lineStyle: { color: '#6f665a', type: [4, 4] }, data: [{ xAxis: median }] } }],
+      }}
+      source={{ href: '/sources/', label: 'DoD Wage and Salary Division' }}
+    />
+  </section>
+
+  <section class="block" aria-labelledby="areas-h">
+    <h2 id="areas-h">Wage areas covering each state</h2>
+    <div class="states">
+      {byState.map(({ st, list }) => list.length > 0 && (
+        <div>
+          <h3><a href={`/fws/state/${st.toLowerCase()}/`}>{STATES[st]}</a></h3>
+          <ul>{list.map((a) => <li><a href={`/fws/${a.code}/`}>{a.name.replace(/, [A-Z][a-z]+( [A-Z][a-z]+)*$/, '')}</a></li>)}</ul>
+        </div>
+      ))}
+    </div>
+  </section>
+  <section class="block prose">
+    <h2>How FWS pay works</h2>
+    <p>Each wage area has three schedules: WG for non-supervisory workers (grades 1–15), WL for leaders (grades 1–15) and WS for supervisors (grades 1–19). Every grade has five steps. Employees move from step 1 to 2 after 26 weeks, from step 2 to 3 after 78 weeks, and from steps 3 to 5 after 104 weeks each.</p>
+    <p>Wage areas are surveyed once a year on a fixed calendar, so schedules take effect at different times of year. Some areas include counties that sit in a different General Schedule locality; those counties get an alternate schedule, listed with their main area.</p>
+    <p>Where a rate would fall below $15.00 an hour, DoD issues a special rate schedule under OPM’s 2022 minimum pay policy that raises it to $15.00.</p>
+  </section>
+</Base>
+<script type="application/json" id="finder" set:html={safeJson(finder)} />
+<script>
+  const rows: [string, string, string, string][] = JSON.parse(document.getElementById('finder')!.textContent!);
+  const q = document.getElementById('county-q') as HTMLInputElement;
+  const out = document.getElementById('county-hits')!;
+  q.addEventListener('input', () => {
+    const v = q.value.trim().toLowerCase();
+    out.replaceChildren();
+    if (v.length < 2) return;
+    const hits = rows.filter((r) => r[0].toLowerCase().includes(v)).slice(0, 12);
+    if (!hits.length) {
+      const li = document.createElement('li');
+      li.textContent = 'No match. Try the county name without "County".';
+      out.append(li);
+    }
+    for (const [county, st, code, name] of hits) {
+      const li = document.createElement('li');
+      const a = document.createElement('a');
+      a.href = `/fws/${code}/`;
+      a.textContent = name;
+      const s = document.createElement('span');
+      s.textContent = `${county}, ${st}`;
+      li.append(s, a);
+      out.append(li);
+    }
+  });
+</script>
+<style>
+  .hits { list-style: none; margin: 0; padding: 0; display: grid; }
+  .hits li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .hits li:last-child { border-bottom: 0; }
+  .states { columns: 3 240px; column-gap: 32px; }
+  .states > div { break-inside: avoid; margin-bottom: 20px; }
+  .states h3 { font-size: 15px; margin-bottom: 4px; }
+  .states h3 a { color: var(--ink); text-decoration: none; }
+  .states ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; font-size: 14px; }
+</style>

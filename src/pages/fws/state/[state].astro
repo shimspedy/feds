@@ -1,0 +1,38 @@
+---
+import Base from '../../../layouts/Base.astro';
+import PageHead from '../../../components/PageHead.astro';
+import { STATES, usd, localityName } from '../../../lib/data';
+import { areas, counties, label, effDate, fwsStates } from '../../../lib/fws';
+
+export function getStaticPaths() {
+  return fwsStates.map((s) => ({ params: { state: s.toLowerCase() }, props: { st: s } }));
+}
+const { st } = Astro.props as { st: string };
+const rows = counties.filter((c) => c.state === st && !/^Excludes /i.test(c.county) && areas[c.schedule]);
+const scheds = [...new Set(rows.map((r) => r.schedule))].map((c) => areas[c]).sort((a, b) => a.name.localeCompare(b.name));
+---
+<Base
+  title={`Federal Wage System schedules in ${STATES[st]}`}
+  description={`Which FWS wage schedule covers each county in ${STATES[st]}, with current WG-5 and WG-10 hourly rates for ${scheds.length} schedule${scheds.length === 1 ? '' : 's'}.`}
+  crumbs={[{ href: '/fws/', label: 'Federal Wage System' }, { label: STATES[st] }]}
+>
+  <PageHead title={`Wage grade pay in ${STATES[st]}`} lede={`${rows.length} counties or places in ${STATES[st]} are listed in DoD's schedule finder, covered by ${scheds.length} wage schedule${scheds.length === 1 ? '' : 's'}.`} />
+  <section class="block">
+    <div class="table-wrap">
+      <table class="pay">
+        <thead><tr><th scope="col">Schedule</th><th scope="col">Effective</th><th scope="col">WG-5 step 2</th><th scope="col">WG-10 step 2</th></tr></thead>
+        <tbody>{scheds.map((a) => <tr><th scope="row"><a href={`/fws/${a.code}/`}>{label(a)}</a></th><td>{effDate(a)}</td><td>{usd(a.WG['5'][1], true)}</td><td>{usd(a.WG['10'][1], true)}</td></tr>)}</tbody>
+      </table>
+    </div>
+  </section>
+  <section class="block">
+    <h2>County lookup</h2>
+    <div class="table-wrap">
+      <table class="pay">
+        <thead><tr><th scope="col">County</th><th scope="col">Wage schedule</th><th scope="col">GS locality</th></tr></thead>
+        <tbody>{rows.map((r) => <tr><th scope="row">{r.county}</th><td class="text"><a href={`/fws/${r.schedule}/`}>{label(areas[r.schedule])}</a></td><td class="text"><a href={`/gs/locality/${r.locality.toLowerCase()}/`}>{localityName(r.locality).split(',')[0]}</a></td></tr>)}</tbody>
+      </table>
+      <div class="stamp"><span>County assignments from DoD's appropriated fund schedule finder</span><a href="https://wageandsalary.dcpas.osd.mil/BWN/AFWageSchedules/">Source: DoD</a></div>
+    </div>
+  </section>
+</Base>

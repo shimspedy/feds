@@ -1,0 +1,21 @@
+{
+ "year": 2016,
+ "source": "https://www.opm.gov/policy-data-oversight/pay-leave/salaries-wages/2016/executive-senior-level/",
+ "executiveSchedule": {
+  "I": 205700,
+  "II": 185100,
+  "III": 170400,
+  "IV": 160300,
+  "V": 150200
+ },
+ "ses": {
+  "min": 123175,
+  "maxCertified": 185100,
+  "maxUncertified": 170400
+ },
+ "slst": {
+  "min": 123175,
+  "maxCertified": 185100,
+  "maxUncertified": 170400
+ }
+}

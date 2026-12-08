@@ -1,0 +1,68 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import { STATES, usd } from '../../lib/data';
+import Chart from '../../components/Chart.astro';
+import { current, previous, MIE } from '../../lib/perdiem';
+const peak = new Map<string, { city: string; st: string; lodging: number }>();
+for (const r of current.rows) {
+  const k = r.state + r.city;
+  if (!peak.has(k) || peak.get(k)!.lodging < r.lodging) peak.set(k, { city: r.city, st: r.state, lodging: r.lodging });
+}
+const top = [...peak.values()].sort((a, b) => b.lodging - a.lodging).slice(0, 15);
+const states = Object.keys(STATES).filter((s) => s.length === 2 && !['AK', 'HI', 'PR', 'GU', 'VI', 'AS', 'MP'].includes(s));
+const count = (s: string) => new Set(current.rows.filter((r) => r.state === s).map((r) => r.city)).size;
+const tiers = Object.entries(MIE).map(([k, v]) => ({ total: +k, ...v }));
+---
+<Base
+  title={`FY ${current.fy} per diem rates for federal travel`}
+  description={`GSA per diem rates for FY ${current.fy}, effective ${current.effective}: standard CONUS rate ${usd(current.standard.lodging)} lodging and ${usd(current.standard.mie)} meals and incidentals, plus every non-standard area by state.`}
+  crumbs={[{ label: 'Per diem' }]}
+>
+  <PageHead
+    title={`FY ${current.fy} per diem rates`}
+    lede={`Lodging and meals and incidental expense (M&IE) limits for official travel in the continental U.S., set by GSA and effective ${current.effective}.`}
+  />
+  <section class="block">
+    <div class="stats">
+      <div class="card stat"><span class="label">Standard lodging</span><span class="fig">{usd(current.standard.lodging)}</span><span class="sub">{previous ? `${usd(previous.standard.lodging)} in FY ${previous.fy}` : 'per night'}</span></div>
+      <div class="card stat"><span class="label">Standard M&IE</span><span class="fig">{usd(current.standard.mie)}</span><span class="sub">per full travel day</span></div>
+      <div class="card stat"><span class="label">Non-standard areas</span><span class="fig">{new Set(current.rows.map((r) => r.state + r.city)).size}</span><span class="sub">with their own rates</span></div>
+    </div>
+  </section>
+  <section class="block">
+    <Chart
+      title="Highest lodging rates"
+      sub={`Peak-season nightly limit, FY ${current.fy}, compared with the ${usd(current.standard.lodging)} standard rate`}
+      height={top.length * 24 + 60}
+      option={{
+        grid: { left: 8, right: 48, top: 8 },
+        yAxis: { type: 'category', inverse: true, data: top.map((t) => `${t.city}, ${t.st}`), axisLine: { show: false }, axisLabel: { fontSize: 11, fontFamily: "'IBM Plex Sans', sans-serif" } },
+        xAxis: { type: 'value', position: 'top', splitLine: { show: true } },
+        tooltip: { axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(31,27,22,0.04)' } } },
+        series: [{ type: 'bar', name: 'Lodging', labels: true, horizontal: true, barWidth: 12, data: top.map((t, i) => ({ value: t.lodging, hl: i === 0 })), markLine: { silent: true, symbol: 'none', label: { formatter: 'Standard', color: '#6f665a', fontSize: 11 }, lineStyle: { color: '#6f665a', type: [4, 4] }, data: [{ xAxis: current.standard.lodging }] } }],
+      }}
+      source={{ href: current.source, label: 'GSA' }}
+    />
+  </section>
+
+  <section class="block" aria-labelledby="st-h">
+    <h2 id="st-h">Rates by state</h2>
+    <ul class="list">{states.map((s) => <li><a href={`/per-diem/${s.toLowerCase()}/`}>{STATES[s]}</a><span class="meta">{count(s) ? `${count(s)} areas` : 'standard rate'}</span></li>)}</ul>
+  </section>
+  <section class="block" aria-labelledby="mie-h">
+    <h2 id="mie-h">M&IE breakdown</h2>
+    <div class="table-wrap" style="max-width:720px">
+      <table class="pay">
+        <thead><tr><th scope="col">M&IE total</th><th scope="col">Breakfast</th><th scope="col">Lunch</th><th scope="col">Dinner</th><th scope="col">Incidentals</th><th scope="col">First & last day (75%)</th></tr></thead>
+        <tbody>{tiers.map((t) => <tr><th scope="row">{usd(t.total)}</th><td>{usd(t.b)}</td><td>{usd(t.l)}</td><td>{usd(t.d)}</td><td>{usd(t.inc)}</td><td>{usd(t.fl, true)}</td></tr>)}</tbody>
+      </table>
+      <div class="stamp"><span>Use the breakdown to deduct meals provided by the government or a conference</span><a href="https://www.gsa.gov/travel/plan-book/per-diem-rates/mie-breakdowns">Source: GSA</a></div>
+    </div>
+  </section>
+  <section class="block prose">
+    <h2>How per diem works</h2>
+    <p>Per diem has two parts. Lodging is reimbursed up to the nightly limit for the area, before taxes. M&IE is a flat daily amount for meals and incidentals. On the first and last day of travel you get 75% of the M&IE rate.</p>
+    <p>Any county not listed for a state gets the standard rate. Some resort areas have seasonal lodging rates. Alaska, Hawaii and U.S. territories are set by the Defense Travel Management Office, and foreign rates by the State Department; they are not covered here.</p>
+  </section>
+</Base>

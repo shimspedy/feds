@@ -1,0 +1,45 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import { STATES, usd } from '../../lib/data';
+import { current, next, MIE } from '../../lib/perdiem';
+export function getStaticPaths() {
+  return Object.keys(STATES)
+    .filter((s) => !['AK', 'HI', 'PR', 'GU', 'VI', 'AS', 'MP'].includes(s))
+    .map((s) => ({ params: { state: s.toLowerCase() }, props: { st: s } }));
+}
+const { st } = Astro.props as { st: string };
+const rows = current.rows.filter((r) => r.state === st);
+const nextRows = next?.rows.filter((r) => r.state === st) ?? [];
+const max = rows.length ? Math.max(...rows.map((r) => r.lodging)) : current.standard.lodging;
+---
+<Base
+  title={`${STATES[st]} per diem rates FY ${current.fy}`}
+  description={`FY ${current.fy} federal per diem rates for ${STATES[st]}: ${rows.length ? `${new Set(rows.map((r) => r.city)).size} non-standard areas with lodging up to ${usd(max)}` : 'the whole state uses the standard rate'}; standard rate ${usd(current.standard.lodging)} lodging and ${usd(current.standard.mie)} M&IE.`}
+  crumbs={[{ href: '/per-diem/', label: 'Per diem' }, { label: STATES[st] }]}
+>
+  <PageHead title={`${STATES[st]} per diem, FY ${current.fy}`} lede={`Effective ${current.effective}. Counties not listed use the standard rate of ${usd(current.standard.lodging)} lodging and ${usd(current.standard.mie)} M&IE.`} />
+  <section class="block">
+    {rows.length === 0 ? <p class="note">All of {STATES[st]} uses the standard CONUS rate in FY {current.fy}.</p> : (
+      <div class="table-wrap">
+        <table class="pay">
+          <thead><tr><th scope="col">Destination</th><th scope="col" style="text-align:left">County or area</th><th scope="col" style="text-align:left">Season</th><th scope="col">Lodging</th><th scope="col">M&IE</th><th scope="col">First/last day M&IE</th></tr></thead>
+          <tbody>{rows.map((r) => <tr><th scope="row">{r.city}</th><td class="text secondary">{r.county}</td><td class="text secondary">{r.season || 'Year-round'}</td><td>{usd(r.lodging)}</td><td>{usd(r.mie)}</td><td class="muted">{usd(MIE[r.mie]?.fl ?? r.mie * 0.75, true)}</td></tr>)}</tbody>
+        </table>
+        <div class="stamp"><span>GSA FY {current.fy} per diem rates</span><a href={current.source}>Source: GSA rate file</a></div>
+      </div>
+    )}
+  </section>
+  {next && nextRows.length > 0 && (
+    <section class="block">
+      <h2>FY {next.fy} rates (from {next.effective})</h2>
+      <div class="table-wrap">
+        <table class="pay">
+          <thead><tr><th scope="col">Destination</th><th scope="col" style="text-align:left">Season</th><th scope="col">Lodging</th><th scope="col">M&IE</th></tr></thead>
+          <tbody>{nextRows.map((r) => <tr><th scope="row">{r.city}</th><td class="text secondary">{r.season || 'Year-round'}</td><td>{usd(r.lodging)}</td><td>{usd(r.mie)}</td></tr>)}</tbody>
+        </table>
+      </div>
+    </section>
+  )}
+  <section class="block"><div class="pills"><a href={`/gs/state/${st.toLowerCase()}/`}>GS pay in {STATES[st]}</a><a href="/per-diem/">All states</a></div></section>
+</Base>

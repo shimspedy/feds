@@ -1,0 +1,58 @@
+name: Update pay data
+
+# Re-checks OPM, DoD, GSA, DFAS and the Federal Register every Monday, plus
+# daily from Dec 15 to Jan 15 when OPM posts next year's tables. Commits any
+# change to main, which triggers a Netlify rebuild. The weekly commit of
+# src/data/meta.json also keeps date-based pages (holidays) fresh.
+on:
+  schedule:
+    - cron: '17 9 * * 1'
+    - cron: '17 9 15-31 12 *'
+    - cron: '17 9 1-15 1 *'
+  workflow_dispatch:
+    inputs:
+      full:
+        description: 'Re-fetch every year, not just current and next'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Fetch official data
+        run: node scripts/update-data.mjs ${{ inputs.full && '--full' || '' }} | tee update.log
+      - name: Build to verify
+        run: npm run build
+      - name: Commit changes
+        run: |
+          if git diff --quiet -- src/data; then
+            echo "No data changes."
+            exit 0
+          fi
+          git config user.name "fedspay-data-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/data
+          git commit -m "Update pay data $(date -u +%Y-%m-%d)" -m "$(grep -E '^(updated|WARN|NOTE|ERROR)' update.log | head -40)"
+          git push
+      - name: Summary
+        if: always()
+        run: |
+          echo '### Data update' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          grep -E '^(updated|WARN|NOTE|ERROR|no changes)' update.log >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,58 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import { agencies } from '../../lib/data';
+type A = { id: number; slug: string; name: string; short: string | null; parent: number | null; url: string | null; description: string | null };
+const list = agencies.agencies as A[];
+const parents = list.filter((a) => !a.parent);
+const kids = (id: number) => list.filter((a) => a.parent === id);
+const letters = [...new Set(parents.map((a) => a.name[0].toUpperCase()))];
+---
+<Base
+  title="List of federal agencies and departments"
+  description={`All ${list.length} federal departments, agencies and sub-agencies listed by the Federal Register, with their parent department and official website.`}
+  crumbs={[{ label: 'Federal agencies' }]}
+>
+  <PageHead title="Federal agencies and departments" lede={`${parents.length} departments and independent agencies, with ${list.length - parents.length} sub-agencies, from the Federal Register's agency list.`}>
+    <div class="pills">{letters.map((l) => <a href={`#${l}`}>{l}</a>)}</div>
+  </PageHead>
+  <section class="block">
+    <label class="field" style="max-width:420px">Filter<input type="search" id="ag-q" placeholder="Agency name or acronym" autocomplete="off" /></label>
+    <div id="ag">
+      {letters.map((l) => (
+        <div class="letter" id={l}>
+          <h2>{l}</h2>
+          {parents.filter((a) => a.name[0].toUpperCase() === l).map((a) => (
+            <details class="ag" data-q={[a.name, a.short, ...kids(a.id).map((k) => `${k.name} ${k.short ?? ''}`)].join(' ').toLowerCase()}>
+              <summary><span>{a.name}{a.short && <span class="muted"> ({a.short})</span>}</span>{kids(a.id).length > 0 && <span class="muted mono">{kids(a.id).length}</span>}</summary>
+              <div class="body">
+                {a.description && <p class="secondary">{a.description}</p>}
+                {a.url && <p><a href={a.url} rel="external nofollow">{a.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</a></p>}
+                {kids(a.id).length > 0 && <ul>{kids(a.id).map((k) => <li>{k.url ? <a href={k.url} rel="external nofollow">{k.name}</a> : k.name}{k.short && <span class="muted"> ({k.short})</span>}</li>)}</ul>}
+              </div>
+            </details>
+          ))}
+        </div>
+      ))}
+    </div>
+    <p class="muted" style="font-size:13px">Source: <a href={agencies.source}>Federal Register agencies API</a></p>
+  </section>
+</Base>
+<script>
+  const q = document.getElementById('ag-q') as HTMLInputElement;
+  const items = [...document.querySelectorAll<HTMLElement>('details.ag')];
+  q.addEventListener('input', () => {
+    const v = q.value.trim().toLowerCase();
+    for (const d of items) d.hidden = !!v && !d.dataset.q!.includes(v);
+    for (const l of document.querySelectorAll<HTMLElement>('.letter')) l.hidden = ![...l.querySelectorAll<HTMLElement>('details.ag')].some((d) => !d.hidden);
+  });
+</script>
+<style>
+  .letter { margin-top: 24px; }
+  .letter h2 { font-size: 15px; color: var(--ink-3); margin-bottom: 8px; font-family: var(--mono); }
+  .ag { border-bottom: 1px solid var(--line); }
+  .ag summary { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; cursor: pointer; list-style: none; font-size: 15px; }
+  .ag summary::-webkit-details-marker { display: none; }
+  .ag .body { padding: 0 0 16px; display: grid; gap: 8px; font-size: 14px; max-width: 52rem; }
+  .ag ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+</style>

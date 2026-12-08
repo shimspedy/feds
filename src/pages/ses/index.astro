@@ -1,0 +1,77 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import Chart from '../../components/Chart.astro';
+import { exec, execYears, usd } from '../../lib/data';
+const levels = ['I', 'II', 'III', 'IV', 'V'];
+const examples: Record<string, string> = {
+  I: 'Cabinet secretaries, such as the Secretary of State and the Attorney General',
+  II: 'Deputy secretaries of major departments and heads of large agencies',
+  III: 'Under secretaries and heads of mid-sized agencies',
+  IV: 'Assistant secretaries, general counsels and inspectors general',
+  V: 'Heads of smaller agencies and some deputy assistant positions',
+};
+---
+<Base
+  title={`${exec.year} SES pay and Executive Schedule`}
+  description={`${exec.year} Senior Executive Service pay runs from ${usd(exec.ses!.min)} to ${usd(exec.ses!.maxCertified)}. Executive Schedule levels I–V range from ${usd(exec.executiveSchedule.V)} to ${usd(exec.executiveSchedule.I)}.`}
+  crumbs={[{ label: 'SES & Executive Schedule' }]}
+>
+  <PageHead
+    title={`${exec.year} SES and executive pay`}
+    lede="Senior executives are paid within a range rather than on a grade-and-step table. The range is anchored to the Executive Schedule, which also sets pay for presidential appointees and caps most other federal pay."
+  />
+  <section class="block">
+    <div class="stats">
+      <div class="card stat"><span class="label">SES minimum</span><span class="fig">{usd(exec.ses!.min)}</span><span class="sub">120% of GS-15 step 1</span></div>
+      <div class="card stat"><span class="label">SES maximum</span><span class="fig">{usd(exec.ses!.maxCertified)}</span><span class="sub">EX-II, certified appraisal system</span></div>
+      <div class="card stat"><span class="label">Without certification</span><span class="fig">{usd(exec.ses!.maxUncertified!)}</span><span class="sub">EX-III</span></div>
+      <div class="card stat"><span class="label">SL/ST range</span><span class="fig">{usd(exec.slst!.min)}–{usd(exec.slst!.maxCertified)}</span><span class="sub">senior-level and scientific</span></div>
+    </div>
+  </section>
+  <section class="block" aria-labelledby="ex-h">
+    <h2 id="ex-h">Executive Schedule, {exec.year}</h2>
+    <div class="table-wrap">
+      <table class="pay">
+        <thead><tr><th scope="col">Level</th><th scope="col">Annual rate</th><th scope="col" style="text-align:left">Typical positions</th></tr></thead>
+        <tbody>{levels.map((l) => <tr><th scope="row">Level {l}</th><td>{usd(exec.executiveSchedule[l])}</td><td class="text secondary">{examples[l]}</td></tr>)}</tbody>
+      </table>
+      <div class="stamp"><span>Salary Table No. {exec.year}-EX, effective January {exec.year}</span><a href={exec.source}>Source: opm.gov</a></div>
+    </div>
+    <p class="note">Appropriations laws have frozen pay for many senior political appointees at earlier rates for several years, so some officials are paid less than the official rate shown. OPM's table notes list which positions are affected.</p>
+  </section>
+  <section class="block">
+    <Chart
+      title={`Executive pay, ${execYears[0].year}–${exec.year}`}
+      sub="Executive Schedule levels and the SES pay range. EX-IV also caps GS pay"
+      height={340}
+      option={{
+        xAxis: { type: 'category', data: execYears.map((y) => String(y.year)), boundaryGap: false },
+        yAxis: { type: 'value', scale: true },
+        series: [
+          { type: 'line', name: 'EX-I', data: execYears.map((y) => y.executiveSchedule.I) },
+          { type: 'line', name: 'EX-II (SES max)', data: execYears.map((y) => y.executiveSchedule.II) },
+          { type: 'line', name: 'EX-IV (GS cap)', highlight: true, data: execYears.map((y) => y.executiveSchedule.IV) },
+          { type: 'line', name: 'SES minimum', lineStyle: { type: [4, 4] }, data: execYears.map((y) => y.ses?.min ?? null) },
+        ],
+      }}
+      source={{ href: exec.source, label: 'OPM' }}
+    />
+  </section>
+
+  <section class="block" aria-labelledby="hist-h">
+    <h2 id="hist-h">SES and executive pay by year</h2>
+    <div class="table-wrap">
+      <table class="pay">
+        <thead><tr><th scope="col">Year</th><th scope="col">SES minimum</th><th scope="col">SES maximum</th><th scope="col">EX-I</th><th scope="col">EX-IV (GS cap)</th><th scope="col">EX-V</th></tr></thead>
+        <tbody>{[...execYears].reverse().map((y) => <tr><th scope="row">{y.year}</th><td>{y.ses ? usd(y.ses.min) : '—'}</td><td>{y.ses ? usd(y.ses.maxCertified) : '—'}</td><td>{usd(y.executiveSchedule.I)}</td><td>{usd(y.executiveSchedule.IV)}</td><td>{usd(y.executiveSchedule.V)}</td></tr>)}</tbody>
+      </table>
+      <div class="stamp"><span>OPM executive and senior level pay tables</span><a href="https://www.opm.gov/policy-data-oversight/pay-leave/salaries-wages/">Source: opm.gov</a></div>
+    </div>
+  </section>
+  <section class="block prose">
+    <h2>How SES pay is set</h2>
+    <p>SES members don't get locality pay or step increases. Agencies set each executive's pay within the range based on performance. The maximum is EX-II for agencies whose SES performance appraisal system is certified by OPM and OMB, and EX-III otherwise. Total compensation, including bonuses, is capped at the Vice President's salary for certified agencies.</p>
+    <p>Senior-level (SL) and scientific or professional (ST) positions are non-executive jobs above GS-15 and use the same range.</p>
+  </section>
+</Base>

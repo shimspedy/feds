@@ -1,0 +1,141 @@
+---
+import { usd, STEPS } from '../lib/data';
+import type { GradeTable } from '../lib/data';
+
+interface Props {
+  table: GradeTable;
+  caption: string;
+  source: string;
+  sourceLabel?: string;
+  gradePrefix?: string;
+  gradeHref?: (g: string) => string | undefined;
+}
+const { table, caption, source, sourceLabel = 'opm.gov', gradePrefix = 'GS-', gradeHref } = Astro.props;
+const grades = Object.keys(table.grades).sort((a, b) => +a - +b);
+const capped = new Set(table.capped ?? []);
+const id = `t-${table.code}-${Math.random().toString(36).slice(2, 7)}`;
+---
+
+<div class="pay-table" data-paytable>
+  <div class="controls toolbar" role="group" aria-label="Show rates as">
+    <span class="muted" style="font-size:13px">Show</span>
+    <div class="seg">
+      <button type="button" data-mode="annual" aria-pressed="true">Annual</button>
+      <button type="button" data-mode="biweekly" aria-pressed="false">Biweekly</button>
+      <button type="button" data-mode="hourly" aria-pressed="false">Hourly</button>
+    </div>
+    <span class="muted hint">Click a cell to mark it</span>
+  </div>
+  <div class="table-wrap">
+    <table class="pay" id={id}>
+      <caption>{caption}</caption>
+      <thead>
+        <tr>
+          <th scope="col">Grade</th>
+          {STEPS.map((s) => <th scope="col">Step {s}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {
+          grades.map((g) => (
+            <tr>
+              <th scope="row">
+                {gradeHref?.(g) ? (
+                  <a href={gradeHref(g)}>
+                    {gradePrefix}
+                    {g}
+                  </a>
+                ) : (
+                  `${gradePrefix}${g}`
+                )}
+              </th>
+              {table.grades[g].map((v, i) => (
+                <td data-pick data-annual={v} title={capped.has(`${g}-${i + 1}`) ? 'Limited by the pay cap' : undefined}>
+                  {usd(v)}
+                  {capped.has(`${g}-${i + 1}`) && <span aria-label="capped">*</span>}
+                </td>
+              ))}
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+    <div class="stamp">
+      <span>{table.heading.replace(/\s+/g, ' ')}</span>
+      {capped.size > 0 && <span>* limited to the Executive Schedule level IV rate (5 U.S.C. 5304(g))</span>}
+      <span class="rate-note" hidden>Hourly = annual ÷ 2,087 hours, rounded to the cent (5 U.S.C. 5504)</span>
+      <a href={source} rel="external">Source: {sourceLabel}</a>
+    </div>
+  </div>
+</div>
+
+<style>
+  .toolbar {
+    margin-bottom: 12px;
+    align-items: center;
+  }
+  .seg {
+    display: inline-flex;
+    background: var(--raised);
+    border-radius: 8px;
+    padding: 2px;
+  }
+  .seg button {
+    font: 500 13px var(--sans);
+    border: 0;
+    background: transparent;
+    color: var(--ink-2);
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background-color 160ms var(--ease), color 160ms var(--ease);
+  }
+  .seg button[aria-pressed='true'] {
+    background: var(--card);
+    color: var(--ink);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  }
+  .hint {
+    font-size: 13px;
+  }
+  @media (max-width: 640px) {
+    .hint {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  const fmt = (n: number, cents: boolean) =>
+    n.toLocaleString('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: cents ? 2 : 0,
+      maximumFractionDigits: cents ? 2 : 0,
+    });
+  for (const root of document.querySelectorAll<HTMLElement>('[data-paytable]')) {
+    const cells = [...root.querySelectorAll<HTMLTableCellElement>('td[data-annual]')];
+    const note = root.querySelector<HTMLElement>('.rate-note');
+    root.querySelectorAll<HTMLButtonElement>('button[data-mode]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const mode = b.dataset.mode;
+        root.querySelectorAll('button[data-mode]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        if (note) note.hidden = mode === 'annual';
+        for (const c of cells) {
+          const a = Number(c.dataset.annual);
+          const h = Math.round((a / 2087) * 100) / 100;
+          const star = c.querySelector('span');
+          c.textContent = mode === 'hourly' ? fmt(h, true) : mode === 'biweekly' ? fmt(Math.round(h * 80 * 100) / 100, true) : fmt(a, false);
+          if (star) c.append(star);
+        }
+      }),
+    );
+    root.addEventListener('click', (e) => {
+      const td = (e.target as HTMLElement).closest('td[data-pick]');
+      if (!td) return;
+      const on = !td.classList.contains('hit');
+      cells.forEach((c) => c.classList.remove('hit'));
+      td.classList.toggle('hit', on);
+    });
+  }
+</script>

@@ -1,0 +1,46 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import Chart from '../../components/Chart.astro';
+import { military, usd } from '../../lib/data';
+import { allGrades, tables, columns, RANKS } from '../../lib/military';
+
+export function getStaticPaths() {
+  return allGrades.map((g) => ({ params: { grade: g.grade.toLowerCase() }, props: g }));
+}
+const { grade, group } = Astro.props as { grade: string; group: string };
+const row = tables[group][grade];
+const rows = columns.map((c, i) => ({ c, v: row[i] })).filter((r) => r.v > 0);
+const first = rows[0];
+const top = rows.at(-1)!;
+---
+<Base
+  title={`${grade} pay ${military.year}: monthly basic pay by years of service`}
+  description={`${military.year} ${grade} (${RANKS[grade]}) basic pay: ${usd(first.v, true)} a month at ${first.c.toLowerCase()} years, rising to ${usd(top.v, true)}. From the DFAS pay tables.`}
+  crumbs={[{ href: '/military/', label: 'Military basic pay' }, { label: grade }]}
+>
+  <PageHead title={`${grade} basic pay, ${military.year}`} lede={`${RANKS[grade]}. Monthly basic pay effective ${military.effective}, before allowances and taxes.`} />
+  <section class="block">
+    <Chart
+      title={`${grade} monthly basic pay by years of service`}
+      sub={`${military.year} rates`}
+      height={280}
+      option={{
+        xAxis: { type: 'category', data: rows.map((r) => (r.c === '2 or less' ? '≤2' : r.c.replace('Over ', '>'))), boundaryGap: false },
+        yAxis: { type: 'value', scale: true },
+        series: [{ type: 'line', name: grade, step: 'end', smooth: false, highlight: true, area: true, data: rows.map((r) => r.v) }],
+      }}
+      source={{ href: military.source, label: 'DFAS' }}
+    />
+  </section>
+  <section class="block">
+    <div class="table-wrap" style="max-width:620px">
+      <table class="pay">
+        <thead><tr><th scope="col">Years of service</th><th scope="col">Monthly</th><th scope="col">Annual</th></tr></thead>
+        <tbody>{rows.map((r, i) => (rows[i - 1]?.v !== r.v || i === 0) && <tr><th scope="row">{r.c}</th><td>{usd(r.v, true)}</td><td>{usd(r.v * 12, true)}</td></tr>)}</tbody>
+      </table>
+      <div class="stamp"><span>Rows where pay does not change are skipped</span><a href={military.source}>Source: DFAS</a></div>
+    </div>
+  </section>
+  <p><a class="btn quiet" href={`/military/calculator/?grade=${grade}`}>Open in the calculator</a></p>
+</Base>

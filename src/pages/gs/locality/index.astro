@@ -1,0 +1,78 @@
+---
+import Base from '../../../layouts/Base.astro';
+import PageHead from '../../../components/PageHead.astro';
+import Chart from '../../../components/Chart.astro';
+import { gs, gsYears, localityCodes, localityName, pct, usd } from '../../../lib/data';
+import { shortName } from '../../../lib/history';
+const ranked = [...localityCodes()].sort((a, b) => (gs.tables[b].pct ?? 0) - (gs.tables[a].pct ?? 0));
+
+const codes = localityCodes();
+const prev = gsYears.find((y) => y.year === gs.year - 1);
+---
+<Base
+  title={`${gs.year} GS locality pay areas and rates`}
+  description={`All ${codes.length} General Schedule locality pay areas for ${gs.year} with their locality rates, from ${pct(Math.min(...codes.map((c) => gs.tables[c].pct ?? 99)))} in Rest of U.S. areas to ${pct(Math.max(...codes.map((c) => gs.tables[c].pct ?? 0)))}.`}
+  crumbs={[{ href: '/gs/', label: 'General Schedule' }, { label: 'Localities' }]}
+>
+  <PageHead
+    title={`${gs.year} GS locality pay areas`}
+    lede={`Locality pay is a percentage added to GS base pay to reflect local labor costs. There are ${codes.length} areas in ${gs.year}, including Rest of U.S., which covers every county not in a named area.`}
+  />
+  <section class="block">
+    <Chart
+      title={`Locality rates, ${gs.year}`}
+      sub="Highest to lowest. Rest of U.S. is marked"
+      fmt="pct"
+      height={ranked.length * 18 + 60}
+      option={{
+        grid: { left: 8, right: 48, top: 8 },
+        yAxis: { type: 'category', inverse: true, data: ranked.map(shortName), axisLine: { show: false }, axisLabel: { fontSize: 11, fontFamily: "'IBM Plex Sans', sans-serif" } },
+        xAxis: { type: 'value', splitLine: { show: true }, position: 'top' },
+        tooltip: { axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(31,27,22,0.04)' } } },
+        series: [{ type: 'bar', name: 'Locality rate', labels: true, horizontal: true, barWidth: 10, data: ranked.map((c) => ({ value: gs.tables[c].pct, hl: c === 'RUS' })) }],
+      }}
+      source={{ href: gs.source, label: 'OPM' }}
+    />
+  </section>
+
+  <section class="block">
+    <div class="controls">
+      <label class="field" style="flex:1 1 320px">Filter
+        <input type="search" id="loc-filter" placeholder="City, state or code" autocomplete="off" />
+      </label>
+    </div>
+    <div class="table-wrap">
+      <table class="pay" id="loc-table">
+        <caption>Locality rates, {gs.year}{prev ? ` and ${prev.year}` : ''}</caption>
+        <thead><tr><th scope="col">Locality pay area</th><th scope="col">Code</th><th scope="col">{gs.year} rate</th>{prev && <th scope="col">{prev.year}</th>}<th scope="col">GS-7 step 1</th><th scope="col">GS-11 step 1</th><th scope="col">GS-13 step 1</th></tr></thead>
+        <tbody>
+          {codes.map((c) => (
+            <tr data-q={`${localityName(c)} ${c}`.toLowerCase()}>
+              <th scope="row"><a href={`/gs/locality/${c.toLowerCase()}/`}>{localityName(c)}</a></th>
+              <td class="mono muted">{c}</td>
+              <td>{pct(gs.tables[c].pct)}</td>
+              {prev && <td class="muted">{prev.tables[c] ? pct(prev.tables[c].pct) : '—'}</td>}
+              <td>{usd(gs.tables[c].grades['7'][0])}</td>
+              <td>{usd(gs.tables[c].grades['11'][0])}</td>
+              <td>{usd(gs.tables[c].grades['13'][0])}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div class="stamp"><span>OPM salary tables, effective {gs.effective}</span><a href={gs.source}>Source: opm.gov</a></div>
+    </div>
+  </section>
+  <section class="block prose">
+    <h2>How locality areas are defined</h2>
+    <p>Locality pay areas follow metropolitan and combined statistical areas defined by the Office of Management and Budget, adjusted on the recommendation of the Federal Salary Council. Your locality is set by the county of your official duty station, not where you live. Employees who telework full time get the locality of their telework location.</p>
+    <p>Alaska, Hawaii and the other non-foreign areas moved onto locality pay between 2010 and 2012, replacing most of the old cost-of-living allowance.</p>
+  </section>
+</Base>
+<script>
+  const f = document.getElementById('loc-filter') as HTMLInputElement;
+  const rows = [...document.querySelectorAll<HTMLTableRowElement>('#loc-table tbody tr')];
+  f?.addEventListener('input', () => {
+    const q = f.value.trim().toLowerCase();
+    for (const r of rows) r.hidden = !!q && !r.dataset.q!.includes(q);
+  });
+</script>

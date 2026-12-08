@@ -1,0 +1,171 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import { safeJson, gs, leo, gw, localityCodes, localityName, exec } from '../../lib/data';
+
+const codes = localityCodes();
+const pack = (y: typeof gs) =>
+  Object.fromEntries(Object.entries(y.tables).map(([c, t]) => [c, t.grades]));
+const data = { gs: pack(gs), leo: pack(leo), gw: pack(gw), names: Object.fromEntries(codes.map((c) => [c, localityName(c)])) };
+---
+
+<Base
+  title={`GS pay calculator ${gs.year}: salary by grade, step and locality`}
+  description={`Work out ${gs.year} General Schedule, LEO or wildland firefighter pay for any grade, step and locality: annual, biweekly and hourly rates, overtime, and when your next step increase is due.`}
+  crumbs={[{ href: '/gs/', label: 'General Schedule' }, { label: 'Pay calculator' }]}
+>
+  <PageHead
+    title={`${gs.year} GS pay calculator`}
+    lede="Pick a pay plan, locality, grade and step. Rates come from the current OPM tables; overtime follows 5 U.S.C. 5542."
+  />
+  <section class="block calc">
+    <form class="card controls" id="calc" onsubmit="return false">
+      <label class="field">Pay plan
+        <select name="plan">
+          <option value="gs">General Schedule</option>
+          <option value="leo">Law enforcement officer</option>
+          <option value="gw">Wildland firefighter (GW)</option>
+        </select>
+      </label>
+      <label class="field" style="flex:1 1 280px">Locality
+        <select name="loc">{codes.map((c) => <option value={c} selected={c === 'RUS'}>{localityName(c)}</option>)}</select>
+      </label>
+      <label class="field">Grade
+        <select name="grade">{Array.from({ length: 15 }, (_, i) => <option value={i + 1} selected={i === 8}>GS-{i + 1}</option>)}</select>
+      </label>
+      <label class="field">Step
+        <select name="step">{Array.from({ length: 10 }, (_, i) => <option value={i + 1}>{i + 1}</option>)}</select>
+      </label>
+      <label class="field">Last step increase
+        <input type="date" name="since" />
+      </label>
+    </form>
+
+    <div class="out" aria-live="polite">
+      <div class="card result main">
+        <span class="secondary" id="r-label">Annual pay</span>
+        <span class="fig" id="r-annual">—</span>
+        <span class="muted" id="r-note"></span>
+      </div>
+      <div class="card">
+        <table class="pay plain">
+          <tbody>
+            <tr><th scope="row">Biweekly</th><td id="r-biweekly"></td></tr>
+            <tr><th scope="row">Monthly (annual ÷ 12)</th><td id="r-monthly"></td></tr>
+            <tr><th scope="row">Hourly</th><td id="r-hourly"></td></tr>
+            <tr><th scope="row">Overtime, FLSA non-exempt</th><td id="r-ot1"></td></tr>
+            <tr><th scope="row">Overtime, FLSA exempt</th><td id="r-ot2"></td></tr>
+            <tr><th scope="row">Base pay before locality</th><td id="r-base"></td></tr>
+            <tr><th scope="row">Locality payment</th><td id="r-loc"></td></tr>
+            <tr><th scope="row">Next step</th><td id="r-next"></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="block prose">
+    <h2>How these numbers are worked out</h2>
+    <ul>
+      <li>Annual rates are read straight from OPM's {gs.year} tables for the plan and locality you pick.</li>
+      <li>Hourly pay is the annual rate divided by 2,087 and rounded to the cent. Biweekly pay is 80 hours at that rate.</li>
+      <li>Non-exempt overtime is 1.5 times your hourly rate. Exempt employees get 1.5 times the GS-10 step 1 hourly rate for their locality, or their own hourly rate if that is higher (5 U.S.C. 5542(a)).</li>
+      <li>Step waiting periods are 52 weeks for steps 1–3, 104 weeks for steps 4–6 and 156 weeks for steps 7–9, with acceptable performance.</li>
+      <li>Locality pay is capped at Executive Schedule level IV, {exec.executiveSchedule.IV.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })} in {exec.year}.</li>
+    </ul>
+    <p>Figures are before deductions for taxes, retirement, health insurance and TSP.</p>
+  </section>
+</Base>
+
+<script type="application/json" id="calc-data" set:html={safeJson(data)} />
+<script>
+  const data = JSON.parse(document.getElementById('calc-data')!.textContent!);
+  const form = document.getElementById('calc') as HTMLFormElement;
+  const $ = (id: string) => document.getElementById(id)!;
+  const fmt = (n: number, c = true) =>
+    n.toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: c ? 2 : 0, maximumFractionDigits: c ? 2 : 0 });
+  const hr = (a: number) => Math.round((a / 2087) * 100) / 100;
+  const baseCode: Record<string, string> = { gs: 'GS', leo: 'GL', gw: 'GW' };
+
+  const params = new URLSearchParams(location.search);
+  for (const k of ['plan', 'loc', 'grade', 'step']) {
+    const v = params.get(k);
+    const el = form.elements.namedItem(k) as HTMLSelectElement;
+    if (v && el && [...el.options].some((o) => o.value === v)) el.value = v;
+  }
+
+  function run() {
+    const f = new FormData(form);
+    const plan = String(f.get('plan'));
+    const loc = String(f.get('loc'));
+    const grade = String(f.get('grade'));
+    const step = Number(f.get('step'));
+    const tables = data[plan];
+    const t = tables[loc];
+    if (!t || !t[grade]) {
+      $('r-annual').textContent = '—';
+      $('r-note').textContent = 'No table for this combination.';
+      return;
+    }
+    const annual = t[grade][step - 1];
+    const h = hr(annual);
+    // Base before locality: LEO special rates only exist at GS-3 to GS-10.
+    const baseTable = tables[baseCode[plan]]?.[grade] ? tables[baseCode[plan]] : data.gs.GS;
+    const base = baseTable[grade][step - 1];
+    const gs10 = hr(data.gs[loc]['10'][0]);
+    $('r-label').textContent = `Annual pay, ${plan === 'gs' ? 'GS' : plan.toUpperCase()}-${grade} step ${step}`;
+    $('r-annual').textContent = fmt(annual, false);
+    $('r-note').textContent = data.names[loc];
+    $('r-biweekly').textContent = fmt(Math.round(h * 80 * 100) / 100);
+    $('r-monthly').textContent = fmt(annual / 12);
+    $('r-hourly').textContent = fmt(h);
+    $('r-ot1').textContent = `${fmt(Math.round(h * 1.5 * 100) / 100)} an hour`;
+    $('r-ot2').textContent = `${fmt(Math.max(h, Math.round(gs10 * 1.5 * 100) / 100))} an hour`;
+    $('r-base').textContent = fmt(base, false);
+    $('r-loc').textContent = `${fmt(annual - base, false)} (${(((annual / base) - 1) * 100).toFixed(2)}%)`;
+    const wait = step <= 3 ? 52 : step <= 6 ? 104 : 156;
+    if (step >= 10) $('r-next').textContent = 'Top of grade';
+    else {
+      const since = f.get('since') ? new Date(String(f.get('since'))) : null;
+      const next = t[grade][step];
+      const when = since ? new Date(+since + wait * 7 * 864e5).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : null;
+      $('r-next').textContent = `Step ${step + 1}: ${fmt(next, false)} (+${fmt(next - annual, false)}) after ${wait} weeks${when ? `, about ${when}` : ''}`;
+    }
+    const q = new URLSearchParams({ plan, loc, grade, step: String(step) });
+    history.replaceState(null, '', `?${q}`);
+  }
+  form.addEventListener('input', run);
+  run();
+</script>
+
+<style>
+  .calc {
+    gap: 16px;
+  }
+  .out {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    gap: 16px;
+  }
+  .main {
+    align-content: center;
+    padding: 24px;
+  }
+  .main .fig {
+    font-size: 44px;
+    line-height: 1.1;
+  }
+  .plain th {
+    position: static !important;
+    font-weight: 400;
+    color: var(--ink-2);
+  }
+  .plain td {
+    font-weight: 500;
+  }
+  @media (max-width: 760px) {
+    .out {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

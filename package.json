@@ -1,19 +1,26 @@
 {
-  "name": "federal-employee-salaries",
-  "version": "1.0.0",
-  "description": "A website displaying federal employee salaries including GS and LEO pay scales by state and locality",
-  "main": "server/server.js",
+  "name": "fedspay",
+  "private": true,
+  "type": "module",
+  "version": "2.0.0",
+  "description": "Federal pay tables (GS, LEO, wildland firefighter, FWS, SES, military), per diem and holidays, built from OPM, DoD, GSA and DFAS data.",
   "scripts": {
-    "build": "npm install && npm run generate-sitemap",
-    "generate-sitemap": "node generate-sitemap.js",
-    "start": "node server/server.js",
-    "dev": "nodemon server/server.js",
-    "clean": "rm -rf node_modules && npm install"
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "update-data": "node scripts/update-data.mjs"
+  },
+  "engines": {
+    "node": ">=22"
   },
   "dependencies": {
-    "express": "^4.17.1"
+    "@astrojs/sitemap": "^3.7.7",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
+    "astro": "^7.4.14",
+    "echarts": "^6.1.0"
   },
   "devDependencies": {
-    "nodemon": "^2.0.22"
+    "exceljs": "^4.4.0"
   }
 }

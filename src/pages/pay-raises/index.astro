@@ -1,0 +1,120 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import Chart from '../../components/Chart.astro';
+import { gs, gsYears, usd, pct, localityCodes } from '../../lib/data';
+import { raises, years, localityHistory, payHistory, cumulative, shortName } from '../../lib/history';
+
+const rows = [...gsYears].reverse().map((y) => {
+  const codes = localityCodes(y);
+  const totals = codes.map((c) => y.tables[c].increase).filter((n): n is number => n != null);
+  const r = raises.find((x) => x.year === y.year)!;
+  return {
+    year: y.year,
+    atb: r.atb,
+    frozen: r.frozen,
+    minTotal: totals.length ? Math.min(...totals) : null,
+    maxTotal: totals.length ? Math.max(...totals) : null,
+    rus: y.tables.RUS?.pct ?? null,
+    dc: y.tables.DCB?.pct ?? null,
+    areas: codes.length,
+    gs9: y.tables.GS.grades['9'][0],
+  };
+});
+const first = years[0];
+const last = gs.year;
+const big = ['DCB', 'SF', 'NY', 'LA', 'HOU', 'RUS'].filter((c) => gs.tables[c]);
+const grow = cumulative(first, last);
+const gs11 = { base: payHistory('GS', '11'), dc: payHistory('DCB', '11'), rus: payHistory('RUS', '11') };
+---
+<Base
+  title="Federal pay raise history: GS raises by year"
+  description={`General Schedule pay raises ${first}–${last}: across-the-board increases (including the ${first}–2013 freeze), locality rates over time, and what a GS-11 earned each year. Base pay grew ${grow?.toFixed(1)}% over the period.`}
+  crumbs={[{ label: 'Pay raise history' }]}
+>
+  <PageHead
+    title="GS pay raise history"
+    lede={`Each January, GS pay changes by an across-the-board percentage plus a change to each locality rate. Base pay grew <strong>${grow?.toFixed(1)}%</strong> from ${first} to ${last}, including three years frozen at 2010 levels.`}
+  />
+
+  <section class="block">
+    <Chart
+      title="Across-the-board GS raise"
+      sub={`Applies to base pay in every locality, ${first}–${last}`}
+      fmt="pct"
+      height={300}
+      option={{
+        xAxis: { type: 'category', data: years.map(String) },
+        yAxis: { type: 'value' },
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(31,27,22,0.04)' } } },
+        series: [{ type: 'bar', name: 'Raise', labels: true, barMaxWidth: 32, band: { from: '2011', to: '2013', label: 'Pay freeze' }, data: raises.map((r) => ({ value: r.atb, hl: r.year === last })) }],
+      }}
+      source={{ href: 'https://www.opm.gov/policy-data-oversight/pay-leave/salaries-wages/', label: 'OPM salary tables' }}
+      table={{ head: ['Year', 'Raise'], rows: raises.map((r) => [r.year, r.frozen ? '0% (frozen)' : pct(r.atb)]) }}
+    />
+  </section>
+
+  <section class="block two">
+    <Chart
+      title="Locality rates over time"
+      sub="Percentage added to base pay in the largest areas"
+      fmt="pct"
+      option={{
+        xAxis: { type: 'category', data: years, boundaryGap: false },
+        yAxis: { type: 'value', min: 10 },
+        series: big.map((c) => ({ type: 'line', name: shortName(c), highlight: c === 'DCB', data: localityHistory(c), connectNulls: false })),
+      }}
+      source={{ href: gs.source, label: 'OPM' }}
+      table={{ head: ['Year', ...big.map(shortName)], rows: years.map((y, i) => [y, ...big.map((c) => pct(localityHistory(c)[i]))]) }}
+    />
+    <Chart
+      title="GS-11 step 1 pay by year"
+      sub="Base table vs Washington, DC and Rest of U.S."
+      option={{
+        xAxis: { type: 'category', data: years, boundaryGap: false },
+        yAxis: { type: 'value', min: 40000 },
+        series: [
+          { type: 'line', name: 'Washington, DC', highlight: true, area: true, data: gs11.dc },
+          { type: 'line', name: 'Rest of U.S.', data: gs11.rus },
+          { type: 'line', name: 'Base', data: gs11.base, lineStyle: { type: [4, 4] } },
+        ],
+      }}
+      source={{ href: gs.source, label: 'OPM' }}
+      table={{ head: ['Year', 'DC', 'Rest of U.S.', 'Base'], rows: years.map((y, i) => [y, usd(gs11.dc[i] ?? 0), usd(gs11.rus[i] ?? 0), usd(gs11.base[i] ?? 0)]) }}
+    />
+  </section>
+
+  <section class="block">
+    <h2>Year by year</h2>
+    <div class="table-wrap">
+      <table class="pay">
+        <thead><tr><th scope="col">Year</th><th scope="col">Across the board</th><th scope="col">Total increase range</th><th scope="col">Washington, DC locality</th><th scope="col">Rest of U.S. locality</th><th scope="col">Locality areas</th><th scope="col">GS-9 step 1 base</th></tr></thead>
+        <tbody>{rows.map((r) => (
+          <tr>
+            <th scope="row"><a href={`/gs/${r.year}/`}>{r.year}</a></th>
+            <td>{r.frozen ? '0% (frozen)' : pct(r.atb)}</td>
+            <td>{r.frozen ? '0%' : r.minTotal == null ? '—' : r.minTotal === r.maxTotal ? pct(r.minTotal) : `${pct(r.minTotal)}–${pct(r.maxTotal)}`}</td>
+            <td>{pct(r.dc)}</td>
+            <td>{pct(r.rus)}</td>
+            <td>{r.areas}</td>
+            <td>{usd(r.gs9)}</td>
+          </tr>
+        ))}</tbody>
+      </table>
+      <div class="stamp"><span>Calculated from the headings and rates of OPM's published salary tables</span><a href="https://www.opm.gov/policy-data-oversight/pay-leave/salaries-wages/">Source: opm.gov</a></div>
+    </div>
+  </section>
+
+  <section class="block prose">
+    <h2>How the annual raise is decided</h2>
+    <p>The Federal Employees Pay Comparability Act sets a formula for the raise, but in practice the President almost always uses the alternative pay plan authority in 5 U.S.C. 5303(b) and 5304a to propose a smaller figure. Congress can set a different amount in appropriations law; otherwise the President's figure takes effect in the first pay period of January.</p>
+    <p>From 2011 through 2013 Congress froze GS pay at 2010 levels, so base and locality rates were unchanged for three years. "Total increase" is the figure OPM prints on each locality table, combining the across-the-board raise and the change in that area's locality rate.</p>
+  </section>
+</Base>
+<style>
+  .two {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
+    gap: 16px;
+  }
+</style>

@@ -1,0 +1,104 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import PayTable from '../../components/PayTable.astro';
+import Chart from '../../components/Chart.astro';
+import { gs, gsYears, upcomingOf, localityCodes, localityName, usd, pct, exec, STATES, localitiesForState } from '../../lib/data';
+
+const base = gs.tables.GS;
+const codes = localityCodes();
+const upcoming = upcomingOf(gsYears);
+const states = Object.keys(STATES).filter((s) => localitiesForState(s).length);
+---
+
+<Base
+  title={`${gs.year} GS pay scale: General Schedule base pay table`}
+  description={`The ${gs.year} General Schedule base pay table for GS-1 to GS-15, effective ${gs.effective}, with links to all ${codes.length} locality pay tables, the GS pay calculator and past years.`}
+  crumbs={[{ label: 'General Schedule' }]}
+>
+  <PageHead
+    title={`${gs.year} General Schedule pay scale`}
+    lede={`The base GS table before locality pay, effective ${gs.effective}. It includes the ${pct(gs.increase)} across-the-board raise. Almost every GS employee also gets a locality payment, so most people should look up their <a href="/gs/locality/">locality table</a> instead.`}
+  >
+    <div class="pills" aria-label="Years">
+      {[...gsYears].reverse().map((y) => <a href={`/gs/${y.year}/`} aria-current={y.year === gs.year ? 'page' : undefined}>{y.year}</a>)}
+    </div>
+  </PageHead>
+
+  {upcoming && <p class="note">OPM has published the {upcoming.year} pay tables, effective {upcoming.effective}. <a href={`/gs/${upcoming.year}/`}>See the {upcoming.year} base table</a>.</p>}
+
+  <section class="block">
+    <div class="stats">
+      <div class="card stat"><span class="label">Lowest base rate</span><span class="fig">{usd(base.grades['1'][0])}</span><span class="sub">GS-1 step 1</span></div>
+      <div class="card stat"><span class="label">Highest base rate</span><span class="fig">{usd(base.grades['15'][9])}</span><span class="sub">GS-15 step 10</span></div>
+      <div class="card stat"><span class="label">Locality pay range</span><span class="fig">{pct(Math.min(...codes.map((c) => gs.tables[c].pct ?? 99)))}–{pct(Math.max(...codes.map((c) => gs.tables[c].pct ?? 0)))}</span><span class="sub">added on top of base pay</span></div>
+      <div class="card stat"><span class="label">Pay cap</span><span class="fig">{usd(exec.executiveSchedule.IV)}</span><span class="sub">Executive Schedule level IV</span></div>
+    </div>
+    <PayTable
+      table={base}
+      caption={`${gs.year} General Schedule base rates (annual)`}
+      source={gs.source}
+      gradeHref={(g) => `/gs/grade/${g}/`}
+    />
+  </section>
+
+  <section class="block">
+    <Chart
+      title={`Pay range by grade, ${gs.year}`}
+      sub="Each bar runs from step 1 to step 10. Base pay and the Washington, DC locality"
+      height={460}
+      option={{
+        rangeTooltip: true,
+        grid: { left: 8, right: 24 },
+        yAxis: { type: 'category', inverse: true, data: Object.keys(base.grades).map((g) => `GS-${g}`), axisLine: { show: false }, axisLabel: { fontSize: 11 } },
+        xAxis: { type: 'value', splitLine: { show: true } },
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(31,27,22,0.04)' } } },
+        legend: { data: ['Base pay', 'Washington, DC'] },
+        series: [
+          { type: 'bar', name: 'base-start', stack: 'b', silent: true, itemStyle: { color: 'transparent' }, data: Object.values(base.grades).map((r) => r[0]), barWidth: 8 },
+          { type: 'bar', name: 'Base pay', stack: 'b', color: '#b3a99c', itemStyle: { borderRadius: 4, color: '#b3a99c' }, barWidth: 8, data: Object.values(base.grades).map((r) => r[9] - r[0]) },
+          { type: 'bar', name: 'dc-start', stack: 'd', silent: true, itemStyle: { color: 'transparent' }, data: Object.values(gs.tables.DCB.grades).map((r) => r[0]), barWidth: 8 },
+          { type: 'bar', name: 'Washington, DC', stack: 'd', highlight: true, itemStyle: { borderRadius: 4 }, barWidth: 8, data: Object.values(gs.tables.DCB.grades).map((r) => r[9] - r[0]) },
+        ],
+      }}
+      source={{ href: gs.source, label: 'OPM' }}
+      table={{ head: ['Grade', 'Base step 1', 'Base step 10', 'DC step 1', 'DC step 10'], rows: Object.keys(base.grades).map((g) => [`GS-${g}`, usd(base.grades[g][0]), usd(base.grades[g][9]), usd(gs.tables.DCB.grades[g][0]), usd(gs.tables.DCB.grades[g][9])]) }}
+    />
+  </section>
+
+  <section class="block" aria-labelledby="loc-h">
+    <h2 id="loc-h">Locality pay tables</h2>
+    <ul class="list">
+      {codes.map((c) => <li><a href={`/gs/locality/${c.toLowerCase()}/`}>{localityName(c)}</a><span class="meta">{pct(gs.tables[c].pct)}</span></li>)}
+    </ul>
+  </section>
+
+  <section class="block" aria-labelledby="st-h">
+    <h2 id="st-h">GS pay by state</h2>
+    <div class="pills">{states.map((s) => <a href={`/gs/state/${s.toLowerCase()}/`}>{STATES[s]}</a>)}</div>
+  </section>
+
+  <section class="block prose">
+    <h2>How the General Schedule works</h2>
+    <p>
+      The General Schedule covers most professional, technical, administrative and clerical positions. Each job is
+      classified into one of 15 grades by the difficulty of its duties. New hires usually start at step 1 of their grade.
+    </p>
+    <h3>Step increases</h3>
+    <p>
+      Employees with acceptable performance move up one step after a set waiting period: 52 weeks at steps 1–3, 104
+      weeks at steps 4–6 and 156 weeks at steps 7–9. Step 10 is the top of the grade. Agencies can also grant a
+      quality step increase for outstanding performance.
+    </p>
+    <h3>Pay cap</h3>
+    <p>
+      Locality-adjusted GS pay cannot exceed the rate for level IV of the Executive Schedule, {usd(exec.executiveSchedule.IV)} in
+      {exec.year}. Cells limited by the cap are marked with an asterisk in OPM's tables and on this site.
+    </p>
+    <h3>Hourly and biweekly rates</h3>
+    <p>
+      Hourly rates are the annual rate divided by 2,087 hours and rounded to the nearest cent, as required by 5 U.S.C.
+      5504. Biweekly pay is the hourly rate times 80.
+    </p>
+  </section>
+</Base>

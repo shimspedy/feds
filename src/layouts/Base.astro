@@ -1,0 +1,284 @@
+---
+import '../styles/global.css';
+import meta from '../data/meta.json';
+import { safeJson } from '../lib/data';
+
+interface Props {
+  title: string;
+  description: string;
+  crumbs?: { href?: string; label: string }[];
+  jsonld?: Record<string, unknown> | Record<string, unknown>[];
+}
+const { title, description, crumbs = [], jsonld } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site).href;
+const fullTitle = title.includes('FedsPay') ? title : `${title} | FedsPay`;
+const nav = [
+  { href: '/gs/', label: 'GS pay' },
+  { href: '/leo/', label: 'LEO' },
+  { href: '/fws/', label: 'Wage grade' },
+  { href: '/ses/', label: 'SES & executive' },
+  { href: '/military/', label: 'Military' },
+  { href: '/per-diem/', label: 'Per diem' },
+  { href: '/holidays/', label: 'Holidays' },
+];
+const here = Astro.url.pathname;
+const checked = meta.checkedAt ? new Date(meta.checkedAt) : null;
+const ld = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    name: fullTitle,
+    description,
+    url: canonical,
+    dateModified: meta.changedAt || meta.checkedAt,
+    isPartOf: { '@type': 'WebSite', name: 'FedsPay', url: 'https://fedspay.com/' },
+  },
+  ...(crumbs.length
+    ? [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: [{ href: '/', label: 'Home' }, ...crumbs].map((c, i) => ({
+            '@type': 'ListItem',
+            position: i + 1,
+            name: c.label,
+            ...(c.href ? { item: new URL(c.href, Astro.site).href } : {}),
+          })),
+        },
+      ]
+    : []),
+  ...(jsonld ? (Array.isArray(jsonld) ? jsonld : [jsonld]) : []),
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <meta name="theme-color" content="#f7f4ee" />
+    <meta property="og:site_name" content="FedsPay" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta name="twitter:card" content="summary" />
+    <script type="application/ld+json" set:html={safeJson(ld)} />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site">
+      <div class="wrap bar">
+        <a class="logo" href="/" aria-label="FedsPay home">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"
+            ><rect x="1" y="1" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"></rect><path
+              d="M5 7h10M5 10h10M5 13h6"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"></path></svg
+          >
+          FedsPay
+        </a>
+        <nav class="nav-wide" aria-label="Main">
+          {
+            nav.map((n) => (
+              <a href={n.href} aria-current={here.startsWith(n.href) ? 'page' : undefined}>
+                {n.label}
+              </a>
+            ))
+          }
+        </nav>
+        <details class="menu">
+          <summary>Menu</summary>
+          <nav aria-label="Main (mobile)">
+            {nav.map((n) => <a href={n.href}>{n.label}</a>)}
+          </nav>
+        </details>
+      </div>
+    </header>
+    <main id="main" class="wrap">
+      {
+        crumbs.length > 0 && (
+          <nav class="crumbs" aria-label="Breadcrumb" style="padding-top:24px">
+            <a href="/">Home</a>
+            {crumbs.map((c) => (
+              <>
+                <span aria-hidden="true">/</span>
+                {c.href ? <a href={c.href}>{c.label}</a> : <span aria-current="page">{c.label}</span>}
+              </>
+            ))}
+          </nav>
+        )
+      }
+      <slot />
+    </main>
+    <footer class="site">
+      <div class="wrap foot">
+        <div class="cols">
+          <div>
+            <h2>Pay tables</h2>
+            <a href="/gs/">General Schedule</a>
+            <a href="/gs/locality/">Locality pay areas</a>
+            <a href="/leo/">Law enforcement</a>
+            <a href="/wildland/">Wildland firefighters</a>
+            <a href="/fws/">Federal Wage System</a>
+            <a href="/ses/">SES & Executive Schedule</a>
+            <a href="/military/">Military basic pay</a>
+          </div>
+          <div>
+            <h2>Tools</h2>
+            <a href="/gs/calculator/">GS pay calculator</a>
+            <a href="/military/calculator/">Military pay calculator</a>
+            <a href="/per-diem/">Per diem rates</a>
+            <a href="/holidays/">Federal holidays</a>
+            <a href="/pay-raises/">Pay raise history</a>
+            <a href="/agencies/">Federal agencies</a>
+          </div>
+          <div>
+            <h2>About</h2>
+            <a href="/about/">About FedsPay</a>
+            <a href="/sources/">Data sources</a>
+          </div>
+        </div>
+        <p class="muted small">
+          FedsPay is an independent site and is not affiliated with OPM, DoD, GSA or any federal agency. Figures come from
+          the official sources listed on each page; confirm your own pay with your agency's HR office.
+          {
+            checked && (
+              <>
+                {' '}
+                Data last checked{' '}
+                <time datetime={meta.checkedAt}>
+                  {checked.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}
+                </time>
+                .
+              </>
+            )
+          }
+        </p>
+      </div>
+    </footer>
+    <style>
+      header.site {
+        border-bottom: 1px solid var(--line);
+        background: var(--bg);
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 60px;
+      }
+      .logo {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 600;
+        font-size: 17px;
+        color: var(--ink);
+        text-decoration: none;
+      }
+      .logo svg {
+        color: var(--accent);
+      }
+      .menu {
+        display: none;
+      }
+      .nav-wide {
+        display: flex;
+        gap: 4px;
+      }
+      .nav-wide a,
+      .menu nav a {
+        font-size: 14px;
+        color: var(--ink-2);
+        text-decoration: none;
+        padding: 8px 10px;
+        border-radius: 8px;
+        transition: background-color 160ms var(--ease), color 160ms var(--ease);
+      }
+      .nav-wide a:hover,
+      .menu nav a:hover,
+      .nav-wide a[aria-current='page'] {
+        background: var(--raised);
+        color: var(--ink);
+      }
+      @media (max-width: 900px) {
+        .nav-wide {
+          display: none;
+        }
+        .menu {
+          display: block;
+          position: relative;
+        }
+        .menu summary {
+          list-style: none;
+          cursor: pointer;
+          font-size: 14px;
+          padding: 8px 12px;
+          border: 1px solid var(--line-strong);
+          border-radius: 8px;
+        }
+        .menu summary::-webkit-details-marker {
+          display: none;
+        }
+        .menu nav {
+          display: grid;
+          position: absolute;
+          right: 0;
+          top: 44px;
+          z-index: 20;
+          background: var(--card);
+          border: 1px solid var(--line);
+          border-radius: 12px;
+          padding: 8px;
+          min-width: 200px;
+          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+        }
+      }
+      footer.site {
+        margin-top: 64px;
+        border-top: 1px solid var(--line);
+        padding: 40px 0 48px;
+      }
+      .foot {
+        display: grid;
+        gap: 32px;
+      }
+      .cols {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 24px;
+      }
+      .cols div {
+        display: grid;
+        gap: 6px;
+        align-content: start;
+      }
+      .cols h2 {
+        font-size: 13px;
+        color: var(--ink-3);
+        font-weight: 500;
+        margin-bottom: 4px;
+      }
+      .cols a {
+        font-size: 14px;
+        color: var(--ink-2);
+        text-decoration: none;
+      }
+      .cols a:hover {
+        color: var(--ink);
+        text-decoration: underline;
+      }
+      .small {
+        font-size: 13px;
+        max-width: 52rem;
+      }
+    </style>
+  </body>
+</html>

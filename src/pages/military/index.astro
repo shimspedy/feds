@@ -1,0 +1,67 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import Chart from '../../components/Chart.astro';
+import { military, usd } from '../../lib/data';
+import { groups, tables, columns, RANKS } from '../../lib/military';
+const n = military.notes;
+const curve = [
+  { g: 'E-4', t: 'enlisted' }, { g: 'E-6', t: 'enlisted' }, { g: 'E-7', t: 'enlisted', hl: true }, { g: 'E-9', t: 'enlisted' },
+  { g: 'W-2', t: 'warrant' }, { g: 'O-3', t: 'officer' }, { g: 'O-5', t: 'officer' },
+];
+const yrsLabels = columns.map((c) => (c === '2 or less' ? '≤2' : c.replace('Over ', '>')));
+---
+<Base
+  title={`${military.year} military pay chart: basic pay by rank and years`}
+  description={`${military.year} military basic pay tables from DFAS, effective ${military.effective}, with the ${military.raise}% raise. Monthly pay for enlisted, warrant officers and officers by years of service.`}
+  crumbs={[{ label: 'Military basic pay' }]}
+>
+  <PageHead
+    title={`${military.year} military basic pay`}
+    lede={`Monthly basic pay for all services, effective ${military.effective}, including the ${military.raise}% raise. Basic pay is the same in the Army, Navy, Air Force, Marine Corps, Space Force and Coast Guard. Housing and food allowances (BAH and BAS) are paid on top.`}
+  >
+    <div class="pills"><a href="/military/calculator/">Military pay calculator</a>{groups.map((g) => <a href={`#${g.key}`}>{g.title.split(' with')[0]}{g.key === 'officerPriorEnlisted' ? ' (prior enlisted)' : ''}</a>)}</div>
+  </PageHead>
+  <section class="block">
+    <Chart
+      title="How basic pay grows with service"
+      sub={`Monthly basic pay by years of service, ${military.year}. Pay only starts once a grade is reachable`}
+      fmt="usd"
+      height={340}
+      option={{
+        xAxis: { type: 'category', data: yrsLabels, boundaryGap: false },
+        yAxis: { type: 'value' },
+        series: curve.map((c) => ({ type: 'line', name: c.g, step: 'end', smooth: false, highlight: !!c.hl, data: tables[c.t][c.g].map((v) => (v > 0 ? v : null)) })),
+      }}
+      source={{ href: military.source, label: 'DFAS' }}
+    />
+  </section>
+  {groups.map((g) => {
+    const t = tables[g.key];
+    const ranks = Object.keys(t);
+    const used = columns.map((_, i) => ranks.some((r) => t[r][i] > 0) && (i === 0 || columns.length < 12 || ranks.some((r) => t[r][i] !== t[r][i - 1])));
+    return (
+      <section class="block" id={g.key}>
+        <div class="table-wrap">
+          <table class="pay">
+            <caption>{g.title}, monthly basic pay {military.year}</caption>
+            <thead><tr><th scope="col">Grade</th>{columns.map((c, i) => used[i] && <th scope="col">{c}</th>)}</tr></thead>
+            <tbody>{ranks.map((r) => (
+              <tr><th scope="row"><a href={`/military/${r.toLowerCase()}/`} title={RANKS[r]}>{r}</a></th>{t[r].map((v, i) => used[i] && <td>{v ? usd(v, true) : ''}</td>)}</tr>
+            ))}</tbody>
+          </table>
+          <div class="stamp"><span>Basic pay, effective {military.effective}. Columns that repeat the previous value are hidden.</span><a href={military.source}>Source: DFAS</a></div>
+        </div>
+      </section>
+    );
+  })}
+  <section class="block prose">
+    <h2>Notes from the DFAS tables</h2>
+    <ul>
+      <li>An E-1 with less than 4 months of service is paid {usd(n.e1Under4Months, true)} a month.</li>
+      <li>The senior enlisted advisor of each service and of the Joint Chiefs is paid {usd(n.seniorEnlisted, true)} regardless of years of service.</li>
+      <li>Basic pay for O-7 through O-10 is limited to Executive Schedule level II ({usd(n.capLevelII, true)} a month in {military.year}); for O-6 and below it is limited to level V ({usd(n.capLevelV, true)}).</li>
+      <li>Reserve and National Guard members are paid 1/30 of the monthly rate for each drill period.</li>
+    </ul>
+  </section>
+</Base>

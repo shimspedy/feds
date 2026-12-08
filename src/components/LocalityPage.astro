@@ -1,0 +1,174 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from './PageHead.astro';
+import PayTable from './PayTable.astro';
+import Chart from './Chart.astro';
+import { localityHistory, payHistory } from '../lib/history';
+import {
+  gsYears, leoYears, gwYears, localityName, localityStates, countiesByLocality, STATES, pct, usd, currentOf,
+} from '../lib/data';
+import type { PlanYear } from '../lib/data';
+
+interface Props {
+  plan: 'gs' | 'leo' | 'gw';
+  code: string;
+  y: PlanYear;
+}
+const { plan, code, y } = Astro.props;
+const all = { gs: gsYears, leo: leoYears, gw: gwYears }[plan];
+const t = y.tables[code];
+const cur = currentOf(all);
+// Past years keep the area name OPM used that year (areas get renamed).
+const name = y.year === cur.year || !t?.name ? localityName(code) : t.name.replace(/\b(Of|The)\b/g, (w) => w.toLowerCase());
+const short = name.split(',')[0];
+const lc = code.toLowerCase();
+const root = { gs: '/gs/locality', leo: '/leo', gw: '/wildland' }[plan];
+const label = { gs: 'GS', leo: 'LEO', gw: 'Wildland firefighter (GW)' }[plan];
+const sectionCrumb = { gs: { href: '/gs/locality/', label: 'GS localities' }, leo: { href: '/leo/', label: 'Law enforcement' }, gw: { href: '/wildland/', label: 'Wildland firefighters' } }[plan];
+const years = all.filter((x) => x.tables[code]);
+const prev = all.find((x) => x.year === y.year - 1)?.tables[code];
+const isCurrent = y.year === cur.year;
+const href = (yr: number) => (yr === cur.year ? `${root}/${lc}/` : `${root}/${lc}/${yr}/`);
+const counties = plan === 'gs' ? (countiesByLocality[code] ?? []) : [];
+const byState: Record<string, string[]> = {};
+for (const c of counties) (byState[c.state] ??= []).push(c.county.replace(/ County$/, ''));
+const states = localityStates(code);
+const g9 = t.grades['9']?.[0];
+const g12 = t.grades['12']?.[0];
+const titleYear = `${y.year}`;
+const title =
+  plan === 'gs'
+    ? `${titleYear} GS pay for ${short}${code === 'RUS' ? '' : ' locality'}: ${pct(t.pct)} locality rate`
+    : plan === 'leo'
+      ? `${titleYear} LEO pay for ${short}`
+      : `${titleYear} wildland firefighter pay for ${short}`;
+const desc =
+  plan === 'gs'
+    ? `${y.year} General Schedule pay for the ${name} locality pay area, including a ${pct(t.pct)} locality payment. GS-9 step 1 is ${usd(g9)} and GS-12 step 1 is ${usd(g12)}.`
+    : plan === 'leo'
+      ? `${y.year} law enforcement officer pay for ${name}: special base rates at GS-3 to GS-10 plus a ${pct(t.pct)} locality payment.`
+      : `${y.year} GW wildland firefighter pay for ${name}, with special base rates plus a ${pct(t.pct)} locality payment.`;
+const other = [
+  plan !== 'gs' && gsYears.at(-1)!.tables[code] && { href: `/gs/locality/${lc}/`, label: `GS pay in ${short}` },
+  plan !== 'leo' && leoYears.some((x) => x.tables[code]) && { href: `/leo/${lc}/`, label: `LEO pay in ${short}` },
+  plan !== 'gw' && gwYears.some((x) => x.tables[code]) && { href: `/wildland/${lc}/`, label: `Wildland firefighter pay in ${short}` },
+].filter(Boolean) as { href: string; label: string }[];
+---
+
+<Base
+  title={title}
+  description={desc}
+  crumbs={[sectionCrumb, ...(isCurrent ? [{ label: short }] : [{ href: href(cur.year), label: short }, { label: String(y.year) }])]}
+>
+  <PageHead
+    title={`${y.year} ${label} pay: ${name}`}
+    lede={[
+      t.pct != null ? `Locality payment of <strong>${pct(t.pct)}</strong>` : '',
+      prev?.pct != null && t.pct != null ? ` (${prev.pct === t.pct ? 'unchanged' : `${t.pct > prev.pct ? 'up' : 'down'} from ${pct(prev.pct)}`} in ${y.year - 1})` : '',
+      `, effective ${t.effective ?? y.effective}.`,
+      plan === 'leo' ? ' Law enforcement officers at GS-3 through GS-10 receive special base rates before locality pay; GS-1, GS-2 and GS-11 and above use regular GS rates.' : '',
+      plan === 'gw' ? ' Wildland firefighters under pay plan GW receive special base rates at every grade before locality pay.' : '',
+      !isCurrent ? ` This is the ${y.year} table; the current table is <a href="${href(cur.year)}">${cur.year}</a>.` : '',
+    ].join('')}
+  >
+    <div class="pills" aria-label="Years">
+      {[...years].reverse().map((o) => <a href={href(o.year)} aria-current={o.year === y.year ? 'page' : undefined}>{o.year}</a>)}
+    </div>
+  </PageHead>
+
+  <section class="block">
+    <PayTable
+      table={t}
+      caption={`${y.year} ${label} annual rates, ${name}`}
+      source={y.source}
+      gradeHref={plan === 'gs' ? (g) => `/gs/grade/${g}/` : undefined}
+    />
+    {plan === 'gs' && isCurrent && (
+      <p><a class="btn quiet" href={`/gs/calculator/?loc=${code}`}>Calculate pay for {short}</a></p>
+    )}
+  </section>
+
+  {
+    years.length > 2 && (
+      <section class="block two-charts">
+        <Chart
+          title="Locality rate by year"
+          sub={`${short} compared with Rest of U.S.`}
+          fmt="pct"
+          height={280}
+          option={{
+            xAxis: { type: 'category', data: all.map((x) => String(x.year)) },
+            yAxis: { type: 'value' },
+            tooltip: { axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(31,27,22,0.04)' } } },
+            series: [
+              { type: 'bar', name: short, barMaxWidth: 18, data: all.map((x) => ({ value: x.tables[code]?.pct ?? null, hl: x.year === y.year })) },
+              ...(code !== 'RUS' ? [{ type: 'line', name: 'Rest of U.S.', smooth: false, symbol: 'none', lineStyle: { type: [4, 4], width: 1.5 }, data: localityHistory('RUS', all) }] : []),
+            ],
+          }}
+          source={{ href: y.source, label: 'OPM' }}
+        />
+        <Chart
+          title={`${plan === 'gs' ? 'GS-12' : plan === 'leo' ? 'LEO GS-7' : 'GW-5'} step 1 by year`}
+          sub={`Annual pay in ${short}`}
+          height={280}
+          option={{
+            xAxis: { type: 'category', data: all.map((x) => String(x.year)), boundaryGap: false },
+            yAxis: { type: 'value', scale: true },
+            series: [{ type: 'line', name: 'Step 1', highlight: true, area: true, data: payHistory(code, plan === 'gs' ? '12' : plan === 'leo' ? '7' : '5', 1, all) }],
+          }}
+          source={{ href: y.source, label: 'OPM' }}
+        />
+      </section>
+    )
+  }
+
+  {
+    counties.length > 0 && (
+      <section class="block" aria-labelledby="where-h">
+        <h2 id="where-h">Where this locality applies</h2>
+        <p class="secondary" style="max-width:46rem">
+          {code === 'RUS'
+            ? 'Rest of U.S. covers every county outside a named locality pay area. Counties below are the ones DoD lists for wage-grade lookups; it is not a complete list.'
+            : 'Counties placed in this locality by DoD’s schedule finder, which follows OPM’s locality definitions. Your duty station’s county decides your locality.'}
+        </p>
+        <div class="counties">
+          {Object.entries(byState).map(([st, cs]) => (
+            <div>
+              <h3>{STATES[st] ?? st}</h3>
+              <p class="secondary">{[...new Set(cs)].join(', ')}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+    )
+  }
+
+  <section class="block" aria-labelledby="more-h">
+    <h2 id="more-h">Related</h2>
+    <div class="pills">
+      {other.map((o) => <a href={o.href}>{o.label}</a>)}
+      {states.map((s) => STATES[s] && <a href={`/gs/state/${s.toLowerCase()}/`}>GS pay in {STATES[s]}</a>)}
+      <a href={plan === 'gs' ? '/gs/locality/' : root + '/'}>All localities</a>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .two-charts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+    gap: 16px;
+  }
+  .counties {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 16px 32px;
+  }
+  .counties h3 {
+    font-size: 14px;
+    margin-bottom: 4px;
+  }
+  .counties p {
+    font-size: 14px;
+  }
+</style>

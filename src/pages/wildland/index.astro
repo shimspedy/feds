@@ -1,0 +1,20 @@
+---
+import PlanIndex from '../../components/PlanIndex.astro';
+import { gwYears, currentOf } from '../../lib/data';
+const y = currentOf(gwYears);
+---
+<PlanIndex
+  years={gwYears}
+  baseCode="GW"
+  root="/wildland"
+  title={`${y.year} wildland firefighter pay tables (GW)`}
+  description={`${y.year} federal wildland firefighter pay under the GW pay plan: special base rates for GS-1 through GS-15 and locality-adjusted tables for every pay area.`}
+  crumb="Wildland firefighters"
+  lede={`Since 2025, federal wildland firefighters have their own pay plan, GW, with special base rates above the regular General Schedule at every grade. Locality pay is added on top. Effective ${y.effective}.`}
+>
+  <section class="block prose">
+    <h2>About the GW pay plan</h2>
+    <p>The Full-Year Continuing Appropriations Act, 2025 made the earlier temporary wildland firefighter pay increase permanent and created the GW pay plan for wildland firefighters at the Departments of the Interior and Agriculture. OPM publishes GW tables alongside the regular General Schedule each January.</p>
+    <p>Wildland firefighters can also receive incident response premium pay for time spent on qualifying incidents. That premium is separate from the tables here.</p>
+  </section>
+</PlanIndex>

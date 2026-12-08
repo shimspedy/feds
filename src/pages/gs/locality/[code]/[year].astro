@@ -1,0 +1,13 @@
+---
+import LocalityPage from '../../../../components/LocalityPage.astro';
+import { gsYears, localityCodes, currentOf } from '../../../../lib/data';
+
+export function getStaticPaths() {
+  const cur = currentOf(gsYears).year;
+  return gsYears
+    .filter((y) => y.year !== cur)
+    .flatMap((y) => localityCodes(y).map((c) => ({ params: { code: c.toLowerCase(), year: String(y.year) }, props: { code: c, y } })));
+}
+const { code, y } = Astro.props;
+---
+<LocalityPage plan="gs" code={code} y={y} />

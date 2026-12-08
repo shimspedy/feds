@@ -1,0 +1,23 @@
+---
+import PlanIndex from '../../components/PlanIndex.astro';
+import { leoYears, currentOf } from '../../lib/data';
+const y = currentOf(leoYears);
+---
+<PlanIndex
+  years={leoYears}
+  baseCode="GL"
+  root="/leo"
+  title={`${y.year} law enforcement officer (LEO) pay tables`}
+  description={`${y.year} federal LEO pay: special base rates for GS-3 through GS-10 law enforcement officers, plus locality-adjusted LEO tables for every pay area.`}
+  crumb="Law enforcement"
+  lede={`Federal law enforcement officers at GS-3 through GS-10 get special base rates that run several steps above the regular General Schedule. Locality pay is added on top. Effective ${y.effective}.`}
+>
+  <section class="block prose">
+    <h2>Who is paid on LEO rates</h2>
+    <p>The special rates apply to employees who meet the definition of a law enforcement officer in 5 U.S.C. 5541(3), such as criminal investigators, police officers and correctional officers in covered positions. GS-11 and above are paid the regular GS rate for their locality.</p>
+    <h3>Availability pay</h3>
+    <p>Most criminal investigators (series 1811) also receive law enforcement availability pay, 25% of basic pay including locality, in exchange for being available for unscheduled duty. It is not shown in these tables.</p>
+    <h3>Retirement</h3>
+    <p>LEOs are covered by special retirement provisions: they can retire at 50 with 20 years of covered service, or at any age with 25, and mandatory retirement generally applies at 57.</p>
+  </section>
+</PlanIndex>

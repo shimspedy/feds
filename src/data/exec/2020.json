@@ -1,0 +1,21 @@
+{
+ "year": 2020,
+ "source": "https://www.opm.gov/policy-data-oversight/pay-leave/salaries-wages/2020/executive-senior-level/",
+ "executiveSchedule": {
+  "I": 219200,
+  "II": 197300,
+  "III": 181500,
+  "IV": 170800,
+  "V": 160100
+ },
+ "ses": {
+  "min": 131239,
+  "maxCertified": 197300,
+  "maxUncertified": 181500
+ },
+ "slst": {
+  "min": 131239,
+  "maxCertified": 197300,
+  "maxUncertified": 181500
+ }
+}

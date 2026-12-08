@@ -1,0 +1,17 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import meta from '../data/meta.json';
+---
+<Base title="About FedsPay" description="FedsPay is an independent reference for federal pay tables, built from OPM, DoD, GSA, DFAS and Federal Register data and refreshed automatically every week." crumbs={[{ label: 'About' }]}>
+  <PageHead title="About FedsPay" lede="An independent, free reference for federal pay. Every number on the site comes from an official government source, and each table links to the source it came from." />
+  <section class="block prose">
+    <h2>How the data stays current</h2>
+    <p>A scheduled job checks every source each week. It re-reads the current and next year's OPM pay tables, DoD's Federal Wage System files, GSA's per diem files and the Federal Register's agency list, and rebuilds the site when anything changes. When OPM publishes the next year's tables, usually in late December, they appear here automatically as upcoming rates.</p>
+    {meta.checkedAt && <p>Last check: <time datetime={meta.checkedAt}>{new Date(meta.checkedAt).toUTCString()}</time>.</p>}
+    <h2>What this site is not</h2>
+    <p>FedsPay is not a government website and is not affiliated with OPM, DoD, GSA, DFAS or any agency. Pay depends on details these tables can't capture, such as retained pay, special rates for specific occupations, and premium pay. Your agency's HR office and your Leave and Earnings Statement are the final word.</p>
+    <p>The site does not publish individual employees' names or salaries.</p>
+    <p><a href="/sources/">See every data source</a></p>
+  </section>
+</Base>

@@ -1,0 +1,233 @@
+---
+import Base from '../layouts/Base.astro';
+import Chart from '../components/Chart.astro';
+import { raises, years as hYears } from '../lib/history';
+import { gs, leo, gw, exec, military, fws, gsYears, localityCodes, localityName, usd, pct, upcomingOf } from '../lib/data';
+import { holidays, longDate, iso } from '../lib/holidays';
+import { current as fy } from '../lib/perdiem';
+
+const base = gs.tables.GS;
+const codes = localityCodes();
+const top = [...codes].sort((a, b) => (gs.tables[b].pct ?? 0) - (gs.tables[a].pct ?? 0));
+const now = new Date();
+const next = [...holidays(now.getUTCFullYear()), ...holidays(now.getUTCFullYear() + 1)].find(
+  (h) => !h.dcOnly && +h.observed >= Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+);
+const upcoming = upcomingOf(gsYears);
+
+const activeFws = Object.values(fws.areas).filter((a: any) => a.active && !a.variant).length;
+const sections = [
+  { href: '/gs/', title: 'General Schedule', meta: `${gs.year} · ${codes.length} locality areas`, text: `Base and locality pay for GS-1 through GS-15. ${gs.year} base pay runs ${usd(base.grades['1'][0])} to ${usd(base.grades['15'][9])}.` },
+  { href: '/leo/', title: 'Law enforcement officers', meta: `${leo.year} · special base rates`, text: 'Higher base rates for LEOs at GS-3 through GS-10, with locality pay on top.' },
+  { href: '/wildland/', title: 'Wildland firefighters', meta: `${gw.year} · pay plan GW`, text: 'Special base rates for federal wildland firefighters under the GW pay plan.' },
+  { href: '/fws/', title: 'Federal Wage System', meta: `FY ${now.getUTCMonth() >= 9 ? now.getUTCFullYear() + 1 : now.getUTCFullYear()} · ${activeFws} wage areas`, text: 'Hourly WG, WL and WS rates for trades and labor, with a county lookup.' },
+  { href: '/ses/', title: 'SES & Executive Schedule', meta: `${exec.year}`, text: `Senior Executive Service pay ranges and the five Executive Schedule levels, Level I at ${usd(exec.executiveSchedule.I)}.` },
+  { href: '/military/', title: 'Military basic pay', meta: `${military.year} · ${military.raise}% raise`, text: 'Monthly basic pay for enlisted, warrant officers and officers by years of service.' },
+  { href: '/per-diem/', title: 'Per diem rates', meta: `FY ${fy.fy} · GSA`, text: `Lodging and meals rates for official travel. The standard rate is ${usd(fy.standard.lodging)} lodging and ${usd(fy.standard.mie)} M&IE.` },
+  { href: '/holidays/', title: 'Federal holidays', meta: `${now.getUTCFullYear()} & ${now.getUTCFullYear() + 1}`, text: 'Legal and observed dates for the 11 federal holidays, plus Inauguration Day.' },
+];
+---
+
+<Base
+  title={`Federal pay tables ${gs.year}: GS, LEO, FWS, SES and military | FedsPay`}
+  description={`Official ${gs.year} federal pay tables from OPM, DoD and GSA: GS locality pay for ${codes.length} areas, LEO and wildland firefighter rates, FWS wage schedules, SES, military basic pay, per diem and holidays.`}
+>
+  <section class="hero">
+    <div class="hero-text">
+      <h1>Federal pay, straight from the official tables</h1>
+      <p class="lede">
+        Every General Schedule locality, law enforcement, wildland firefighter, wage grade, executive and military pay
+        table, rebuilt from OPM, DoD and GSA data and checked against the source each week.
+      </p>
+      <form class="finder" action="/gs/calculator/" method="get">
+        <label class="field">
+          Locality
+          <select name="loc">
+            {codes.map((c) => <option value={c} selected={c === 'DCB'}>{localityName(c)}</option>)}
+          </select>
+        </label>
+        <label class="field">
+          Grade
+          <select name="grade">{Array.from({ length: 15 }, (_, i) => <option value={i + 1} selected={i === 10}>GS-{i + 1}</option>)}</select>
+        </label>
+        <label class="field">
+          Step
+          <select name="step">{Array.from({ length: 10 }, (_, i) => <option value={i + 1}>{i + 1}</option>)}</select>
+        </label>
+        <button class="btn" type="submit">Calculate pay</button>
+      </form>
+    </div>
+    <div class="card glance" aria-labelledby="glance-h">
+      <h2 id="glance-h">{gs.year} at a glance</h2>
+      <dl>
+        <div><dt>GS pay raise</dt><dd>{pct(gs.increase)}</dd></div>
+        <div><dt>Military basic pay raise</dt><dd>{military.raise}%</dd></div>
+        <div><dt>Highest locality</dt><dd>{localityName(top[0]).split(',')[0]} <span class="muted">{pct(gs.tables[top[0]].pct)}</span></dd></div>
+        <div><dt>Rest of U.S. locality</dt><dd>{pct(gs.tables.RUS?.pct ?? null)}</dd></div>
+        <div><dt>GS pay cap (EX-IV)</dt><dd>{usd(exec.executiveSchedule.IV)}</dd></div>
+        {next && <div><dt>Next federal holiday</dt><dd><a href="/holidays/">{next.name.replace('Birthday of ', '')}</a> <span class="muted"><time datetime={iso(next.observed)}>{longDate(next.observed).replace(/^\w+, /, '')}</time></span></dd></div>}
+      </dl>
+      {upcoming && <p class="muted small">OPM has published the {upcoming.year} tables. <a href={`/gs/${upcoming.year}/`}>See {upcoming.year} pay</a></p>}
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="sec-h">
+    <h2 id="sec-h">Pay systems and tools</h2>
+    <div class="grid">
+      {
+        sections.map((s) => (
+          <a class="card link-card" href={s.href}>
+            <span class="meta">{s.meta}</span>
+            <h3>{s.title}</h3>
+            <p>{s.text}</p>
+          </a>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="block">
+    <Chart
+      title={`GS pay raises, ${hYears[0]}–${gs.year}`}
+      sub="Across-the-board increase to base pay each January"
+      fmt="pct"
+      height={260}
+      option={{
+        xAxis: { type: 'category', data: hYears.map(String) },
+        yAxis: { type: 'value' },
+        tooltip: { axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(31,27,22,0.04)' } } },
+        series: [{ type: 'bar', name: 'Raise', labels: true, barMaxWidth: 28, band: { from: String(hYears[0]), to: '2013', label: 'Pay freeze' }, data: raises.map((r) => ({ value: r.atb, hl: r.year === gs.year })) }],
+      }}
+      source={{ href: '/pay-raises/', label: 'full history' }}
+    />
+  </section>
+
+  <section class="block" aria-labelledby="loc-h">
+    <div class="row-head">
+      <h2 id="loc-h">Highest {gs.year} locality pay areas</h2>
+      <a href="/gs/locality/">All {codes.length} localities</a>
+    </div>
+    <div class="table-wrap">
+      <table class="pay">
+        <thead><tr><th scope="col">Locality pay area</th><th scope="col">Locality rate</th><th scope="col">GS-9 step 1</th><th scope="col">GS-13 step 1</th></tr></thead>
+        <tbody>
+          {
+            top.slice(0, 10).map((c) => (
+              <tr>
+                <th scope="row"><a href={`/gs/locality/${c.toLowerCase()}/`}>{localityName(c)}</a></th>
+                <td>{pct(gs.tables[c].pct)}</td>
+                <td>{usd(gs.tables[c].grades['9'][0])}</td>
+                <td>{usd(gs.tables[c].grades['13'][0])}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+      <div class="stamp"><span>OPM salary tables, effective {gs.effective}</span><a href={gs.source}>Source: opm.gov</a></div>
+    </div>
+  </section>
+
+  <section class="block prose" aria-labelledby="about-h">
+    <h2 id="about-h">How federal pay is set</h2>
+    <p>
+      Most white-collar civilians are paid on the General Schedule: 15 grades with 10 steps each. The base table is the
+      same everywhere, and a locality payment between {pct(gs.tables[top.at(-1)!].pct)} and {pct(gs.tables[top[0]].pct)}
+      is added depending on where you work. Law enforcement officers and wildland firefighters get special base rates
+      before locality pay is applied.
+    </p>
+    <p>
+      Trades and labor jobs are paid hourly under the Federal Wage System, which sets rates from local wage surveys.
+      Senior executives are paid within a range tied to the Executive Schedule, and service members are paid monthly
+      basic pay set by grade and years of service.
+    </p>
+  </section>
+</Base>
+
+<style>
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 40px;
+    align-items: center;
+    padding: 64px 0 48px;
+  }
+  .hero h1 {
+    font-size: clamp(34px, 5vw, 52px);
+    letter-spacing: -0.02em;
+    line-height: 1.08;
+    max-width: 16ch;
+  }
+  .hero-text {
+    display: grid;
+    gap: 20px;
+  }
+  .lede {
+    font-size: 18px;
+    line-height: 28px;
+    color: var(--ink-2);
+    max-width: 36rem;
+  }
+  .finder {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: end;
+  }
+  .finder label:first-child {
+    flex: 1 1 260px;
+  }
+  .finder select {
+    width: 100%;
+  }
+  .glance {
+    display: grid;
+    gap: 12px;
+    padding: 24px;
+  }
+  .glance h2 {
+    font-size: 15px;
+    color: var(--ink-2);
+  }
+  .glance dl {
+    margin: 0;
+    display: grid;
+  }
+  .glance dl div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 14px;
+  }
+  .glance dl div:last-child {
+    border-bottom: 0;
+  }
+  .glance dt {
+    color: var(--ink-2);
+  }
+  .glance dd {
+    margin: 0;
+    font-weight: 500;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .small {
+    font-size: 13px;
+  }
+  .row-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+  }
+  .row-head a {
+    font-size: 14px;
+  }
+  @media (max-width: 860px) {
+    .hero {
+      grid-template-columns: 1fr;
+      padding: 40px 0 24px;
+    }
+  }
+</style>

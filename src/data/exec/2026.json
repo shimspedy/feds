@@ -1,0 +1,21 @@
+{
+ "year": 2026,
+ "source": "https://www.opm.gov/policy-data-oversight/pay-leave/salaries-wages/2026/executive-senior-level/",
+ "executiveSchedule": {
+  "I": 253100,
+  "II": 228000,
+  "III": 209600,
+  "IV": 197200,
+  "V": 184900
+ },
+ "ses": {
+  "min": 151661,
+  "maxCertified": 228000,
+  "maxUncertified": 209600
+ },
+ "slst": {
+  "min": 151661,
+  "maxCertified": 228000,
+  "maxUncertified": 209600
+ }
+}

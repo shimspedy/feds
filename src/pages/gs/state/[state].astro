@@ -1,0 +1,48 @@
+---
+import Base from '../../../layouts/Base.astro';
+import PageHead from '../../../components/PageHead.astro';
+import { gs, STATES, localitiesForState, localityName, pct, usd } from '../../../lib/data';
+
+export function getStaticPaths() {
+  return Object.keys(STATES).filter((s) => localitiesForState(s).length).map((s) => ({ params: { state: s.toLowerCase() }, props: { st: s } }));
+}
+const { st } = Astro.props as { st: string };
+const name = STATES[st];
+const locs = localitiesForState(st).filter((c) => gs.tables[c]);
+const grades = ['5', '7', '9', '11', '12', '13', '14', '15'];
+---
+<Base
+  title={`${gs.year} GS pay in ${name}: locality pay areas`}
+  description={`General Schedule pay in ${name} for ${gs.year}. ${locs.length} locality pay ${locs.length === 1 ? 'area covers' : 'areas cover'} the state: ${locs.map((c) => `${localityName(c).split(',')[0]} (${pct(gs.tables[c].pct)})`).join(', ')}.`}
+  crumbs={[{ href: '/gs/', label: 'General Schedule' }, { label: name }]}
+>
+  <PageHead
+    title={`GS pay in ${name}, ${gs.year}`}
+    lede={`Federal employees in ${name} are paid under ${locs.length === 1 ? 'one locality pay area' : `${locs.length} locality pay areas`}. Which one applies depends on the county of your duty station.`}
+  />
+  <section class="block">
+    <div class="table-wrap">
+      <table class="pay">
+        <caption>Step 1 annual pay by grade, {gs.year}</caption>
+        <thead><tr><th scope="col">Locality pay area</th><th scope="col">Rate</th>{grades.map((g) => <th scope="col">GS-{g}</th>)}</tr></thead>
+        <tbody>
+          {locs.map((c) => (
+            <tr>
+              <th scope="row"><a href={`/gs/locality/${c.toLowerCase()}/`}>{localityName(c)}</a></th>
+              <td>{pct(gs.tables[c].pct)}</td>
+              {grades.map((g) => <td>{usd(gs.tables[c].grades[g][0])}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div class="stamp"><span>OPM salary tables, effective {gs.effective}</span><a href={gs.source}>Source: opm.gov</a></div>
+    </div>
+  </section>
+  <section class="block">
+    <div class="pills">
+      <a href={`/fws/state/${st.toLowerCase()}/`}>Wage grade schedules in {name}</a>
+      <a href={`/per-diem/${st.toLowerCase()}/`}>Per diem rates in {name}</a>
+      <a href="/gs/locality/">All locality areas</a>
+    </div>
+  </section>
+</Base>

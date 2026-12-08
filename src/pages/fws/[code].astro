@@ -1,0 +1,76 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import { STATES, usd, localityName } from '../../lib/data';
+import { areas, label, effDate, countiesFor, statesFor, localitiesFor, active } from '../../lib/fws';
+import type { FwsArea } from '../../lib/fws';
+import fws from '../../data/fws.json';
+
+export function getStaticPaths() {
+  return Object.values(areas).map((a) => ({ params: { code: a.code }, props: { a } }));
+}
+const { a } = Astro.props as { a: FwsArea };
+const name = label(a);
+const related = active.filter((x) => x.base === a.base && x.code !== a.code);
+const cs = countiesFor(a.code);
+const byState: Record<string, string[]> = {};
+for (const c of cs) (byState[c.state] ??= []).push(c.county);
+const plans = [
+  { key: 'WG', title: 'WG — non-supervisory' },
+  { key: 'WL', title: 'WL — leader' },
+  { key: 'WS', title: 'WS — supervisory' },
+] as const;
+const wg1 = a.WG['1']?.[0];
+const ageMonths = a.effective ? (Date.now() - Date.parse(a.effective)) / (30.4 * 864e5) : 0;
+---
+<Base
+  title={`${name} FWS wage schedule (${a.effective?.slice(0, 4)})`}
+  description={`Federal Wage System hourly rates for ${name}, wage area ${a.code}, effective ${effDate(a)}. WG-1 step 1 is ${usd(wg1, true)}; includes WL and WS schedules.`}
+  crumbs={[{ href: '/fws/', label: 'Federal Wage System' }, { label: name }]}
+>
+  <PageHead
+    title={`${name} wage schedule`}
+    lede={`Wage area ${a.code}, regular appropriated fund schedule effective <strong>${effDate(a)}</strong>.${a.monroney ? ' This schedule includes Monroney adjustments for some occupations.' : ''}`}
+  />
+  {!a.active && <p class="note">DoD's schedule finder no longer assigns any county to this wage area, which usually means it was merged into another area. This is the last schedule DoD published for it.</p>}
+  {a.active && ageMonths > 15 && <p class="note">No newer schedule appears in DoD's wage data yet. Check with your HR office for a pending adjustment.</p>}
+  {wg1 < 15 && <p class="note">Rates below $15.00 an hour are raised to $15.00 by a special rate schedule issued under OPM’s 2022 minimum pay policy.</p>}
+
+  {plans.map((p) => (
+    <section class="block">
+      <div class="table-wrap">
+        <table class="pay">
+          <caption>{p.title}, hourly</caption>
+          <thead><tr><th scope="col">Grade</th>{[1, 2, 3, 4, 5].map((s) => <th scope="col">Step {s}</th>)}<th scope="col">Step 2 annual</th></tr></thead>
+          <tbody>
+            {Object.entries(a[p.key]).sort((x, y) => +x[0] - +y[0]).map(([g, r]) => (
+              <tr><th scope="row">{p.key}-{g}</th>{r.map((v) => <td>{usd(v, true)}</td>)}<td class="muted">{usd(Math.round(r[1] * 2087))}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        <div class="stamp"><span>Wage area {a.code} · survey {a.survey} · effective {effDate(a)}</span><span>Annual = hourly × 2,087</span><a href={fws.source}>Source: DoD Wage and Salary Division</a></div>
+      </div>
+    </section>
+  ))}
+
+  {cs.length > 0 && (
+    <section class="block" aria-labelledby="c-h">
+      <h2 id="c-h">Counties on this schedule</h2>
+      <p class="secondary">GS locality for these counties: {localitiesFor(a.code).map((l) => localityName(l)).join('; ')}</p>
+      <div class="counties">
+        {Object.entries(byState).map(([st, list]) => <div><h3><a href={`/fws/state/${st.toLowerCase()}/`}>{STATES[st] ?? st}</a></h3><p class="secondary">{list.join(', ')}</p></div>)}
+      </div>
+    </section>
+  )}
+  {related.length > 0 && (
+    <section class="block">
+      <h2>Other schedules in this wage area</h2>
+      <div class="pills">{related.map((r) => <a href={`/fws/${r.code}/`}>{label(r)}</a>)}</div>
+    </section>
+  )}
+</Base>
+<style>
+  .counties { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px 32px; }
+  .counties h3 { font-size: 14px; margin-bottom: 4px; }
+  .counties p { font-size: 14px; }
+</style>

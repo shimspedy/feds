@@ -1,0 +1,113 @@
+---
+// One chart card: title, ECharts canvas, source stamp, and a data table
+// fallback (readable without JavaScript and by search engines).
+import { safeJson } from '../lib/data';
+
+interface Props {
+  title: string;
+  sub?: string;
+  option: Record<string, unknown>;
+  /** Number format for axis labels and tooltips. */
+  fmt?: 'usd' | 'usd2' | 'pct' | 'num';
+  height?: number;
+  source?: { href: string; label: string };
+  table?: { head: string[]; rows: (string | number)[][] };
+}
+const { title, sub, option, fmt = 'usd', height = 320, source, table } = Astro.props;
+const id = `c${Math.random().toString(36).slice(2, 9)}`;
+---
+
+<figure class="chart-card">
+  <figcaption>
+    <span class="t">{title}</span>
+    {sub && <span class="s">{sub}</span>}
+  </figcaption>
+  <div class="canvas" data-echart={id} data-fmt={fmt} style={`height:${height}px`} role="img" aria-label={`${title}${sub ? '. ' + sub : ''}`}></div>
+  <script type="application/json" data-option={id} set:html={safeJson(option)} />
+  <div class="foot">
+    {
+      table && (
+        <details>
+          <summary>View data</summary>
+          <div class="tw">
+            <table class="pay">
+              <thead><tr>{table.head.map((h) => <th scope="col">{h}</th>)}</tr></thead>
+              <tbody>{table.rows.map((r) => <tr>{r.map((c, i) => (i === 0 ? <th scope="row">{c}</th> : <td>{c}</td>))}</tr>)}</tbody>
+            </table>
+          </div>
+        </details>
+      )
+    }
+    {source && <a class="src" href={source.href}>Source: {source.label}</a>}
+  </div>
+</figure>
+
+<style>
+  .chart-card {
+    margin: 0;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 20px 20px 12px;
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+  }
+  figcaption {
+    display: grid;
+    gap: 2px;
+  }
+  .t {
+    font-weight: 500;
+    font-size: 16px;
+  }
+  .s {
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+  .canvas {
+    width: 100%;
+    min-width: 0;
+  }
+  .foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: start;
+    gap: 8px 16px;
+    border-top: 1px dashed var(--line-strong);
+    padding-top: 10px;
+    font: 400 12px/16px var(--mono);
+    color: var(--ink-3);
+  }
+  .foot details {
+    flex: 1 1 100%;
+    order: 2;
+  }
+  .foot summary {
+    cursor: pointer;
+    color: var(--ink-2);
+    width: max-content;
+  }
+  .tw {
+    overflow-x: auto;
+    margin-top: 8px;
+    font-family: var(--sans);
+  }
+  .src {
+    color: var(--ink-2);
+  }
+</style>
+
+<script>
+  // Load ECharts only when the first chart is about to scroll into view.
+  const first = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      first.disconnect();
+      import('../lib/echarts-client').then((m) => m.mount());
+    },
+    { rootMargin: '400px' },
+  );
+  document.querySelectorAll('[data-echart]').forEach((el) => first.observe(el));
+</script>

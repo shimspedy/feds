@@ -1,0 +1,46 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import { safeJson, military } from '../../lib/data';
+import { allGrades, tables, columns } from '../../lib/military';
+const flat = Object.fromEntries(allGrades.map((g) => [g.grade, tables[g.group][g.grade]]));
+---
+<Base
+  title={`Military pay calculator ${military.year}`}
+  description={`Look up ${military.year} military basic pay by grade and years of service, monthly and annual, from the DFAS tables.`}
+  crumbs={[{ href: '/military/', label: 'Military basic pay' }, { label: 'Calculator' }]}
+>
+  <PageHead title={`${military.year} military pay calculator`} lede="Basic pay only. Allowances like BAH and BAS, special pays and tax advantages are not included." />
+  <section class="block">
+    <form class="card controls" id="mcalc" onsubmit="return false">
+      <label class="field">Grade<select name="grade">{allGrades.map((g) => <option value={g.grade} selected={g.grade === 'E-4'}>{g.grade}</option>)}</select></label>
+      <label class="field">Years of service<input type="number" name="yos" min="0" max="45" value="3" /></label>
+    </form>
+    <div class="card result" aria-live="polite" style="padding:24px">
+      <span class="secondary" id="m-label"></span>
+      <span class="fig" id="m-month"></span>
+      <span class="muted" id="m-year"></span>
+    </div>
+  </section>
+</Base>
+<script type="application/json" id="mdata" set:html={safeJson({ flat, columns })} />
+<script>
+  const { flat, columns } = JSON.parse(document.getElementById('mdata')!.textContent!);
+  const form = document.getElementById('mcalc') as HTMLFormElement;
+  const yrs = columns.map((c: string) => (c.startsWith('Over') ? Number(c.split(' ')[1]) : 0));
+  const fmt = (n: number) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+  const p = new URLSearchParams(location.search);
+  if (p.get('grade') && flat[p.get('grade')!]) (form.elements.namedItem('grade') as HTMLSelectElement).value = p.get('grade')!;
+  function run() {
+    const g = (form.elements.namedItem('grade') as HTMLSelectElement).value;
+    const y = Number((form.elements.namedItem('yos') as HTMLInputElement).value) || 0;
+    let i = 0;
+    yrs.forEach((v: number, k: number) => { if (y > v || (v === 0)) i = y > v ? k : i; });
+    const val = flat[g][i];
+    document.getElementById('m-label')!.textContent = `${g}, ${columns[i].toLowerCase()} years of service`;
+    document.getElementById('m-month')!.textContent = val ? `${fmt(val)} a month` : 'Not available';
+    document.getElementById('m-year')!.textContent = val ? `${fmt(val * 12)} a year` : 'This grade has no rate at these years of service.';
+  }
+  form.addEventListener('input', run);
+  run();
+</script>
